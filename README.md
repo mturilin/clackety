@@ -2,6 +2,11 @@
 
 A unified, cross-platform, low-latency mechanical keyboard sound emulator for **macOS** and **Linux** (CachyOS / Omarchy / KDE Plasma 6 on ARM64 & `x86_64`). Clackety plays **real per-key microphone recordings**—IBM Model M buckling springs, Cherry MX switches, Topre, and imported Mechvibes v1/v2 soundpacks—with a shared **C11 audio engine** and a single shared **Qt6 (C++17, zero-MOC) GUI**.
 
+<p align="center">
+  <img src="docs/screenshot-switches.png" alt="Clackety Switches tab" width="360" />
+  <img src="docs/screenshot-tune.png" alt="Clackety Tune tab" width="360" />
+</p>
+
 ## Architecture
 
 - **`src/core/`** — Pure C11 W3C/evdev/macOS key mapping, modifier tracker, WAV reader/writer, `pack.json` loader, and lock-free 64-voice MPSC mixer (planar float32 for CoreAudio, interleaved float32 for PipeWire/ALSA) with exact 1:1 playback at stock pitch and cubic Hermite resampling + soft-knee limiter above `0.86`.

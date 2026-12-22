@@ -158,7 +158,8 @@ void clackety_input_destroy(clackety_input_t *in) {
     if (!in) return;
     if (in->started) {
         atomic_store(&in->running, false);
-        char b = 1; (void)write(in->wake_pipe[1], &b, 1);
+        char b = 1;
+        if (write(in->wake_pipe[1], &b, 1) < 0) { /* best-effort wakeup */ }
         pthread_join(in->thread, NULL);
     }
     if (in->inotify_fd >= 0) close(in->inotify_fd);
