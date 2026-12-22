@@ -38,7 +38,7 @@ Of course, great mechanical keyboards are not cheap — and owning a few to expl
 
 ## 💛 Made for the feel
 
-- **🎙️ Real recordings, never fake clicks** — Every sound is a real 48 kHz microphone recording of an individual key, capturing both the downstroke and the subtle return when your finger lifts.
+- **🎙️ Real recordings, never fake clicks** — Every sound comes from real 48 kHz microphone recordings of actual switches, capturing both the downstroke and the subtle return when your finger lifts.
 - **⚡ Instant under your fingers** — Triggered directly on the native audio path so each click lands the moment you press a key, not a beat later. Your ears and fingertips stay in sync, so the illusion actually holds.
 - **🎚️ Shape it to your mood** — Shift pitch up or down, add gentle key-to-key variation so fast typing stays organic instead of robotic, widen the stereo spread across the board, or dial back key-up sounds.
 - **🎹 Play with switches like a desk toy** — Tap the sculpted mini keycaps (which even shift into retro IBM pebble-beige on the Model M) or just type straight inside the window with zero system alert beeps.
@@ -48,19 +48,24 @@ Of course, great mechanical keyboards are not cheap — and owning a few to expl
 <a id="soundpacks"></a>
 ## 🎛️ Choose your sound
 
-Seven classic switches are bundled in [Resources/Sounds/](Resources/Sounds/) — recorded at 48 kHz, trimmed cleanly to the onset, and loudness-matched so switching feels effortless:
+Twelve classic and modern switches are bundled in [Resources/Sounds/](Resources/Sounds/) — recorded from real keyboards, trimmed cleanly to the onset, resampled to 48 kHz, and loudness-matched so switching feels effortless:
 
-| Soundpack | Type | Keycaps | Feel & Vibe | Source | License |
+| Soundpack | Type | Keycaps / Notes | Feel & Vibe | Source | License |
 | --- | --- | --- | --- | --- | --- |
 | **IBM Model M** | Buckling Spring (70g) | PBT | Crisp vintage snap with unmistakable spring ring | [zevv/bucklespring](https://github.com/zevv/bucklespring) | GPL-2.0 |
-| **Cherry MX Blue** | Clicky | PBT | Bright, lively click with a fuller body | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-| **MX Blue (ABS)** | Clicky | ABS | Sharper, snappier high-end clack | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-| **Cherry MX Brown** | Tactile | PBT | Warm, understated bump — easy on the ears | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-| **Cherry MX Black** | Heavy Linear | PBT | Deep, solid, steady bottom-out | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-| **Cherry MX Red** | Light Linear | ABS | Quick, airy, effortless tap | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-| **Topre Hybrid** | Electro-Capacitive | PBT | Soft, rounded, cozy *thock* | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
+| **Kailh Box Jade** | Click Bar | 17 real strokes mapped | Sharp, punchy click-bar snap on press and release | [el_boss (Freesound)](https://freesound.org/people/el_boss/sounds/643558/) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| **Cherry MX Blue** | Clicky | PBT | Bright, lively click with a fuller body | [Mechvibes](https://mechvibes.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| **MX Blue (ABS)** | Clicky | ABS | Sharper, snappier high-end clack | [Mechvibes](https://mechvibes.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| **Cherry MX Brown** | Tactile | PBT | Warm, understated bump — easy on the ears | [Mechvibes](https://mechvibes.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| **Cherry MX Black** | Heavy Linear | PBT | Deep, solid, steady bottom-out | [Mechvibes](https://mechvibes.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| **Cherry MX Red** | Light Linear | ABS | Quick, airy, effortless tap | [Mechvibes](https://mechvibes.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| **Topre Hybrid** | Electro-Capacitive | PBT | Soft, rounded, cozy *thock* | [Mechvibes](https://mechvibes.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| **EG Crystal Purple** | Tactile | Everglide | Clean, lively tactile snap | [Mechvibes](https://mechvibes.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| **EG Oreo** | Tactile | Everglide | Rounded, poppy acoustic feel | [Mechvibes](https://mechvibes.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| **MX Brown (ABS)** | Tactile | ABS | Lighter, slightly brighter tactile clack | [Mechvibes](https://mechvibes.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| **MX Black (ABS)** | Heavy Linear | ABS | Punchy, crisp heavy bottom-out | [Mechvibes](https://mechvibes.com) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
-See [Resources/Sounds/LICENSES.md](Resources/Sounds/LICENSES.md) for full attribution and license texts.
+Keyboard sounds from [Mechvibes](https://mechvibes.com) (by Hai Nguyen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) — modified: trimmed, split into press/release, resampled to 48 kHz, and loudness-matched). See [Resources/Sounds/LICENSES.md](Resources/Sounds/LICENSES.md) for full attribution, modification notes, and license texts.
 
 ## ⬇️ Get Clackety
 
@@ -73,6 +78,8 @@ Prebuilt downloads are published on [GitHub Releases](https://github.com/mturili
   - Using Arch, CachyOS, or Omarchy? You can also build a native package with [PKGBUILD](packaging/arch/PKGBUILD) below.
 
 ## 📦 Adding Custom Soundpacks
+
+Want even more switches — like Kailh Box White, custom boards, or niche builds? Browse community packs on [mechvibes.com/sound-packs](https://mechvibes.com/sound-packs) (each pack keeps its own creator license for personal use) and import them straight into Clackety.
 
 Click **+ Import Pack** in the **Switches** tab and pick any Mechvibes v1/v2 or Clackety folder or `.zip` archive (WAV, MP3, M4A, FLAC, and AIFF work natively on macOS via `afconvert`; OGG/Opus uses `ffmpeg` when installed).
 
@@ -162,4 +169,4 @@ Optional Omarchy snippets live in [packaging/linux/hyprland.conf](packaging/linu
 
 ## 📄 License
 
-Clackety's source code is licensed under the GNU General Public License, version 2.0 or (at your option) any later version (`GPL-2.0-or-later`; see [LICENSE](LICENSE)). Bundled third-party soundpack assets remain under their original licenses as documented in [Resources/Sounds/LICENSES.md](Resources/Sounds/LICENSES.md) (`GPL-2.0` for IBM Model M, `MIT` for Mechvibes). Qt6 is dynamically linked under the `LGPL-3.0`.
+Clackety's source code is licensed under the GNU General Public License, version 2.0 or (at your option) any later version (`GPL-2.0-or-later`; see [LICENSE](LICENSE)). Bundled third-party soundpack assets remain under their original licenses as documented in [Resources/Sounds/LICENSES.md](Resources/Sounds/LICENSES.md) (`GPL-2.0` for IBM Model M, [`CC BY 4.0`](https://creativecommons.org/licenses/by/4.0/) for the 10 Mechvibes packs — keyboard sounds from [Mechvibes](https://mechvibes.com) — and [`CC0 1.0`](https://creativecommons.org/publicdomain/zero/1.0/) for Kailh Box Jade). Qt6 is dynamically linked under the `LGPL-3.0`.

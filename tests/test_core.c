@@ -87,7 +87,7 @@ static void test_packs_and_mixer(const char *sounds_dir) {
     const bool custom[1] = { false };
     clackety_pack_desc_t *descs = NULL;
     size_t count = clackety_discover_packs(dirs, custom, 1, &descs);
-    assert(count == 7);
+    assert(count == 12);
     assert(strcmp(descs[0].id, "ibm-model-m") == 0);
     assert(descs[0].stem_style == CLACKETY_STEM_BUCKLING_SPRING);
     assert(descs[0].is_retro_ibm == true);
@@ -176,7 +176,7 @@ static void test_packs_and_mixer(const char *sounds_dir) {
     clackety_mixer_destroy(mixer);
     clackety_free_pack(m_pack);
     free(descs);
-    printf("  [ok] packs (7 bundled + metadata) & mixer (planar/interleaved, panning, 80-voice limiter)\n");
+    printf("  [ok] packs (12 bundled + metadata) & mixer (planar/interleaved, panning, 80-voice limiter)\n");
 }
 
 static void test_engine_lifecycle(const char *sounds_dir) {

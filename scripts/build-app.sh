@@ -124,6 +124,9 @@ chmod 755 "$RESOURCES_DIR/clackety-import.py"
 if [[ -d "$ROOT_DIR/Resources/Sounds" ]]; then
     cp -R "$ROOT_DIR/Resources/Sounds" "$RESOURCES_DIR/Sounds"
 fi
+if [[ -f "$ROOT_DIR/LICENSE" ]]; then
+    cp "$ROOT_DIR/LICENSE" "$RESOURCES_DIR/LICENSE"
+fi
 printf 'APPL????' > "$CONTENTS_DIR/PkgInfo"
 
 echo "Deploying Qt6 frameworks into ${APP_DIR}..."

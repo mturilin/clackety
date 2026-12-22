@@ -1,11 +1,11 @@
 # Maintainer: Clackety Contributors
 pkgname=clackety
-pkgver=2.0.3
+pkgver=2.0.4
 pkgrel=1
 pkgdesc="Low-latency mechanical keyboard sound emulator (IBM Model M, Cherry MX, Topre, Mechvibes packs) with shared C11 core and Qt6 GUI"
 arch=('aarch64' 'x86_64')
 url="https://github.com/mturilin/clackety"
-license=('GPL-2.0-or-later' 'GPL-2.0-only' 'MIT')
+license=('GPL-2.0-or-later' 'GPL-2.0-only' 'CC-BY-4.0' 'CC0-1.0')
 depends=('pipewire' 'python')
 makedepends=('gcc' 'pkgconf' 'make' 'qt6-base')
 optdepends=(
@@ -35,4 +35,6 @@ package() {
     install -Dm644 "${root}/packaging/linux/hyprland.conf" "${pkgdir}/usr/share/doc/clackety/hyprland.conf"
     install -Dm644 "${root}/packaging/linux/waybar-module.jsonc" "${pkgdir}/usr/share/doc/clackety/waybar-module.jsonc"
     install -Dm644 "${root}/Resources/Sounds/LICENSES.md" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSES.md"
+    install -Dm644 "${root}/Resources/Sounds/CC-BY-4.0.txt" "${pkgdir}/usr/share/licenses/${pkgname}/CC-BY-4.0.txt"
+    install -Dm644 "${root}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

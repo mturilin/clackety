@@ -1,50 +1,68 @@
 # Bundled Soundpack Licenses & Attribution
 
-All bundled soundpacks in `Resources/Sounds/` are processed (trimmed, split into press/release,
-resampled to 48 kHz 16-bit mono PCM, and loudness-normalized) from real mechanical keyboard
-recordings:
+All bundled soundpacks in `Resources/Sounds/` are derived from real mechanical keyboard
+recordings and modified (trimmed to onset, split into press/release, resampled to 48 kHz
+16-bit mono PCM, and loudness-normalized) using `scripts/build-soundpacks.py`:
 
-| Pack | Source | Author | License |
-| --- | --- | --- | --- |
-| `ibm-model-m` | https://github.com/zevv/bucklespring | Ico Doornekamp | GPL-2.0 |
-| `cherry-mx-blue` | https://github.com/hainguyents13/mechvibes | Hải Nguyễn / Mechvibes | MIT |
-| `cherry-mx-blue-abs` | https://github.com/hainguyents13/mechvibes | Hải Nguyễn / Mechvibes | MIT |
-| `cherry-mx-brown` | https://github.com/hainguyents13/mechvibes | Hải Nguyễn / Mechvibes | MIT |
-| `cherry-mx-black` | https://github.com/hainguyents13/mechvibes | Hải Nguyễn / Mechvibes | MIT |
-| `cherry-mx-red` | https://github.com/hainguyents13/mechvibes | Hải Nguyễn / Mechvibes | MIT |
-| `topre-pbt` | https://github.com/hainguyents13/mechvibes | Hải Nguyễn / Mechvibes | MIT |
+| Pack | Source | Author | License | Modified |
+| --- | --- | --- | --- | --- |
+| `ibm-model-m` | https://github.com/zevv/bucklespring | Ico Doornekamp | GPL-2.0 | 2026-12-15 |
+| `kailh-box-jade` | https://freesound.org/people/el_boss/sounds/643558/ | el_boss | CC0-1.0 | 2026-12-22 |
+| `cherry-mx-blue` | https://github.com/hainguyents13/mechvibes/tree/main/soundpacks/keyboard/cherrymx-blue-pbt | Hai Nguyen (Mechvibes) | CC-BY-4.0 | 2026-12-15 |
+| `cherry-mx-blue-abs` | https://github.com/hainguyents13/mechvibes/tree/main/soundpacks/keyboard/cherrymx-blue-abs | Hai Nguyen (Mechvibes) | CC-BY-4.0 | 2026-12-15 |
+| `cherry-mx-brown` | https://github.com/hainguyents13/mechvibes/tree/main/soundpacks/keyboard/cherrymx-brown-pbt | Hai Nguyen (Mechvibes) | CC-BY-4.0 | 2026-12-15 |
+| `cherry-mx-brown-abs` | https://github.com/hainguyents13/mechvibes/tree/main/soundpacks/keyboard/cherrymx-brown-abs | Hai Nguyen (Mechvibes) | CC-BY-4.0 | 2026-12-22 |
+| `cherry-mx-black` | https://github.com/hainguyents13/mechvibes/tree/main/soundpacks/keyboard/cherrymx-black-pbt | Hai Nguyen (Mechvibes) | CC-BY-4.0 | 2026-12-15 |
+| `cherry-mx-black-abs` | https://github.com/hainguyents13/mechvibes/tree/main/soundpacks/keyboard/cherrymx-black-abs | Hai Nguyen (Mechvibes) | CC-BY-4.0 | 2026-12-22 |
+| `cherry-mx-red` | https://github.com/hainguyents13/mechvibes/tree/main/soundpacks/keyboard/cherrymx-red-abs | Hai Nguyen (Mechvibes) | CC-BY-4.0 | 2026-12-15 |
+| `topre-pbt` | https://github.com/hainguyents13/mechvibes/tree/main/soundpacks/keyboard/topre-purple-hybrid-pbt | Hai Nguyen (Mechvibes) | CC-BY-4.0 | 2026-12-15 |
+| `eg-crystal-purple` | https://github.com/hainguyents13/mechvibes/tree/main/soundpacks/keyboard/eg-crystal-purple | Hai Nguyen (Mechvibes) | CC-BY-4.0 | 2026-12-22 |
+| `eg-oreo` | https://github.com/hainguyents13/mechvibes/tree/main/soundpacks/keyboard/eg-oreo | Hai Nguyen (Mechvibes) | CC-BY-4.0 | 2026-12-22 |
 
-User-imported soundpacks live separately in `~/Library/Application Support/Clackety/Soundpacks/`
-and retain their own license files.
-
----
-
-## Mechvibes (MIT License)
-
-MIT License
-
-Copyright (c) 2026 Hải Nguyễn
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+*(Note: User-imported community soundpacks live separately in `~/Library/Application Support/Clackety/Soundpacks/` on macOS or `~/.local/share/clackety/soundpacks/` on Linux, retain their own licenses, and are not redistributed with Clackety.)*
 
 ---
 
-## bucklespring (GNU General Public License v2.0)
+## Mechvibes Built-in Sound Packs (CC BY 4.0)
+
+> Keyboard sounds from Mechvibes (https://mechvibes.com)
+
+Copyright (c) Hai Nguyen. Licensed under the Creative Commons Attribution 4.0 International
+License (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+
+**Source:** https://github.com/hainguyents13/mechvibes/tree/main/soundpacks
+
+**Changes made (2026-12-15 & 2026-12-22):** Decoded from OGG, downmixed to mono (0.5 L + 0.5 R),
+high-pass filtered at 30 Hz, split into separate key-down and key-up samples, trimmed to click
+onset with short raised-cosine fades, resampled to 48 kHz 16-bit PCM, deduplicated, and
+loudness-normalized across packs. No additional restrictions are applied beyond CC BY 4.0.
+
+See `CC-BY-4.0.txt` for the verbatim upstream notice and full CC BY 4.0 legal code.
+
+---
+
+## bucklespring — IBM Model M (GNU General Public License v2.0)
+
+Copyright (c) 2016 Ico Doornekamp. Licensed under the GNU General Public License v2.0.
+
+**Source:** https://github.com/zevv/bucklespring
+
+**Changes made (2026-12-15):** Downmixed to mono, high-pass filtered at 30 Hz, trimmed to click
+onset with short raised-cosine fades, resampled to 48 kHz 16-bit PCM, packed into a single
+contiguous WAV with `pack.json` offset index, and loudness-normalized.
 
 See `ibm-model-m/LICENSE` for the full GPL-2.0 text.
+
+---
+
+## Kailh Box Jade (CC0 1.0 Universal — Public Domain Dedication)
+
+Recorded by `el_boss` ("Kailh Box Jade Switches Sound"). Dedicated to the public domain under
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+
+**Source:** https://freesound.org/people/el_boss/sounds/643558/
+
+**Changes made (2026-12-22):** Sourced from the public CC0 HQ MP3 preview, downmixed to mono,
+high-pass filtered at 30 Hz, sliced into 17 distinct press/release stroke pairs (with the 3
+deepest routed to large stabilized keys and the remaining 14 interleaved across all standard
+keys), resampled to 48 kHz 16-bit PCM, deduplicated, and loudness-normalized.

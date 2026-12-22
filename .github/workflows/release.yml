@@ -123,6 +123,7 @@ jobs:
           install -Dm644 packaging/linux/hyprland.conf "$STAGE/usr/share/doc/clackety/hyprland.conf"
           install -Dm644 packaging/linux/waybar-module.jsonc "$STAGE/usr/share/doc/clackety/waybar-module.jsonc"
           install -Dm644 Resources/Sounds/LICENSES.md "$STAGE/usr/share/licenses/clackety/LICENSES.md"
+          install -Dm644 Resources/Sounds/CC-BY-4.0.txt "$STAGE/usr/share/licenses/clackety/CC-BY-4.0.txt"
           install -Dm644 packaging/arch/PKGBUILD "$STAGE/packaging/arch/PKGBUILD"
           cp README.md "$STAGE/"
           if [[ -f LICENSE ]]; then cp LICENSE "$STAGE/"; fi

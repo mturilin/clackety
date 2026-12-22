@@ -3,8 +3,10 @@
 Builds Clackety's bundled 48 kHz 16-bit mono PCM soundpacks (audio.wav + pack.json)
 from real recorded hardware sources:
   - zevv/bucklespring (GPL-2.0): IBM Model M Space Saver (104-key press + release WAVs)
-  - hainguyents13/mechvibes (MIT): Cherry MX Blue PBT/ABS, Brown PBT, Black PBT,
-    Red ABS, and Topre Purple Hybrid PBT (104-key recordings)
+  - hainguyents13/mechvibes (CC BY 4.0): Cherry MX Blue/Brown/Black/Red (PBT & ABS),
+    Topre Purple Hybrid PBT, EG Crystal Purple, and EG Oreo (104-key recordings)
+  - freesound.org/people/el_boss/sounds/643558/ (CC0 1.0): Kailh Box Jade (17 isolated
+    press + release strokes mapped across all keys)
 
 Usage:
   python3 scripts/build-soundpacks.py <sources-dir> [output-dir]
@@ -386,6 +388,120 @@ def build_mechvibes(src_dir: str, out_dir: str, folder: str, meta: dict, target_
     normalize_and_write_pack(os.path.join(out_dir, meta["id"]), meta, entries, target_alpha_rms=target_rms)
 
 
+def build_kailh_box_jade(src_dir: str, out_dir: str):
+    """Build Kailh Box Jade pack from el_boss's CC0 1.0 Freesound recording (#643558).
+
+    Extracts 17 cleanly separated (down, up) click-bar stroke pairs (preserving each
+    switch's click + bottom-out downstroke and return click upstroke), routing the 3
+    deepest hits to large stabilized keys and interleaving the remaining 14 across
+    alphas, digits, punctuation, and modifiers so adjacent QWERTY keys differ.
+    """
+    candidates = [
+        os.path.join(src_dir, "freesound", "643558-kailh-box-jade.wav"),
+        os.path.join(src_dir, "freesound", "643558.wav"),
+        os.path.join(src_dir, "freesound", "643558-kailh-box-jade-hq.mp3"),
+    ]
+    src_path = next((p for p in candidates if os.path.exists(p)), None)
+    if not src_path:
+        print("  [skip] kailh-box-jade (freesound/643558* not found)")
+        return
+    full = load_mono_48k(src_path)
+
+    # Verified (down_start_ms, down_end_ms, up_start_ms, up_end_ms) windows in #643558.
+    windows = [
+        (248, 340, 404, 470),
+        (904, 1000, 1158, 1220),
+        (1722, 1815, 1912, 1982),
+        (2434, 2525, 2642, 2705),
+        (4716, 4796, 4824, 4885),
+        (4906, 4988, 5032, 5094),
+        (5270, 5355, 5390, 5444),
+        (5448, 5518, 5542, 5602),
+        (5644, 5732, 5762, 5824),
+        (5832, 5922, 5962, 6024),
+        (6062, 6132, 6150, 6225),
+        (7254, 7340, 7370, 7430),
+        (7464, 7560, 7582, 7640),
+        (7646, 7732, 7762, 7832),
+        (9098, 9180, 9210, 9272),
+        (9282, 9372, 9394, 9458),
+        (9662, 9758, 9784, 9855),
+    ]
+
+    def sl(a_ms: float, b_ms: float) -> list:
+        return full[int(a_ms * SR / 1000.0):int(b_ms * SR / 1000.0)]
+
+    def low_ratio(samples: list) -> float:
+        y = le = te = 0.0
+        for v in samples:
+            y += 0.18 * (v - y)
+            le += y * y
+            te += v * v
+        return le / max(te, 1e-12)
+
+    pairs = []
+    for da, db, ua, ub in windows:
+        d = clean_slice(sl(da, db), lead_thresh_ratio=0.14, lead_thresh_abs=0.005,
+                        pre_ms=0.25, tail_db=-48.0, max_dur_ms=95.0, fade_in_ms=0.15, fade_out_ms=12.0)
+        u = clean_slice(sl(ua, ub), lead_thresh_ratio=0.14, lead_thresh_abs=0.005,
+                        pre_ms=0.25, tail_db=-48.0, max_dur_ms=70.0, fade_in_ms=0.15, fade_out_ms=12.0)
+        if d:
+            pairs.append((low_ratio(d), d, u))
+
+    # Deepest 3 hits -> Space / Enter / Backspace / Shift / CapsLock / Tab.
+    pairs.sort(key=lambda item: item[0], reverse=True)
+    deep = [(d, u) for _, d, u in pairs[:3]]
+    regular = [(d, u) for _, d, u in pairs[3:]]
+
+    entries = {
+        "Space": deep[0],
+        "Enter": deep[1],
+        "NumpadEnter": deep[1],
+        "Backspace": deep[2],
+        "ShiftLeft": deep[1],
+        "ShiftRight": deep[2],
+        "CapsLock": deep[0],
+        "Tab": deep[2],
+    }
+
+    # Standard 104-key W3C codes in QWERTY-interleaved order so neighboring keys differ.
+    all_codes = [
+        "KeyQ", "KeyW", "KeyE", "KeyR", "KeyT", "KeyY", "KeyU", "KeyI", "KeyO", "KeyP",
+        "KeyA", "KeyS", "KeyD", "KeyF", "KeyG", "KeyH", "KeyJ", "KeyK", "KeyL",
+        "KeyZ", "KeyX", "KeyC", "KeyV", "KeyB", "KeyN", "KeyM",
+        "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9", "Digit0",
+        "Minus", "Equal", "BracketLeft", "BracketRight", "Backslash", "Semicolon", "Quote",
+        "Backquote", "Comma", "Period", "Slash", "IntlBackslash",
+        "Escape", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+        "PrintScreen", "ScrollLock", "Pause", "Insert", "Home", "PageUp", "Delete", "End", "PageDown",
+        "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight",
+        "ControlLeft", "ControlRight", "AltLeft", "AltRight", "MetaLeft", "MetaRight", "ContextMenu",
+        "NumLock", "NumpadDivide", "NumpadMultiply", "NumpadSubtract", "NumpadAdd", "NumpadDecimal",
+        "Numpad0", "Numpad1", "Numpad2", "Numpad3", "Numpad4", "Numpad5", "Numpad6", "Numpad7", "Numpad8", "Numpad9",
+    ]
+    for idx, code in enumerate(all_codes):
+        entries[code] = regular[(idx * 5) % len(regular)]
+
+    meta = {
+        "id": "kailh-box-jade",
+        "order": 15,
+        "name": "Kailh Box Jade",
+        "shortName": "Box Jade",
+        "subtitle": "Click Bar · Crisp",
+        "year": "BOX",
+        "badge": "Clicky",
+        "summary": "Real Kailh Box Jade recording by el_boss (Freesound CC0 1.0)—sharp thick click-bar snap on press and release.",
+        "stemStyle": "box",
+        "accentRGB": [0.16, 0.72, 0.56],
+        "housingRGB": [0.88, 0.91, 0.89],
+        "isRetroIBM": False,
+        "author": "el_boss (Freesound)",
+        "license": "CC0-1.0",
+        "sourceURL": "https://freesound.org/people/el_boss/sounds/643558/",
+    }
+    normalize_and_write_pack(os.path.join(out_dir, meta["id"]), meta, entries, target_alpha_rms=0.072)
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__, file=sys.stderr)
@@ -395,7 +511,12 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
 
     print(f"Building real-recorded soundpacks into {out_dir}...")
-    build_bucklespring(src_dir, out_dir)
+    if os.path.isdir(os.path.join(src_dir, "bucklespring", "wav")):
+        build_bucklespring(src_dir, out_dir)
+    else:
+        print("  [skip] ibm-model-m (bucklespring/wav not found)")
+
+    build_kailh_box_jade(src_dir, out_dir)
 
     mv_packs = [
         ("cherrymx-blue-pbt", 0.088, {
@@ -411,8 +532,8 @@ def main():
             "accentRGB": [0.09, 0.58, 0.90],
             "housingRGB": [0.20, 0.21, 0.23],
             "isRetroIBM": False,
-            "author": "Mechvibes",
-            "license": "MIT",
+            "author": "Hai Nguyen (Mechvibes)",
+            "license": "CC-BY-4.0",
             "sourceURL": "https://github.com/hainguyents13/mechvibes",
         }),
         ("cherrymx-blue-abs", 0.086, {
@@ -428,8 +549,8 @@ def main():
             "accentRGB": [0.16, 0.68, 0.96],
             "housingRGB": [0.26, 0.27, 0.30],
             "isRetroIBM": False,
-            "author": "Mechvibes",
-            "license": "MIT",
+            "author": "Hai Nguyen (Mechvibes)",
+            "license": "CC-BY-4.0",
             "sourceURL": "https://github.com/hainguyents13/mechvibes",
         }),
         ("cherrymx-brown-pbt", 0.078, {
@@ -445,8 +566,8 @@ def main():
             "accentRGB": [0.58, 0.36, 0.22],
             "housingRGB": [0.20, 0.21, 0.23],
             "isRetroIBM": False,
-            "author": "Mechvibes",
-            "license": "MIT",
+            "author": "Hai Nguyen (Mechvibes)",
+            "license": "CC-BY-4.0",
             "sourceURL": "https://github.com/hainguyents13/mechvibes",
         }),
         ("cherrymx-black-pbt", 0.080, {
@@ -462,8 +583,8 @@ def main():
             "accentRGB": [0.46, 0.49, 0.54],
             "housingRGB": [0.18, 0.19, 0.21],
             "isRetroIBM": False,
-            "author": "Mechvibes",
-            "license": "MIT",
+            "author": "Hai Nguyen (Mechvibes)",
+            "license": "CC-BY-4.0",
             "sourceURL": "https://github.com/hainguyents13/mechvibes",
         }),
         ("cherrymx-red-abs", 0.078, {
@@ -479,8 +600,8 @@ def main():
             "accentRGB": [0.86, 0.24, 0.24],
             "housingRGB": [0.20, 0.21, 0.23],
             "isRetroIBM": False,
-            "author": "Mechvibes",
-            "license": "MIT",
+            "author": "Hai Nguyen (Mechvibes)",
+            "license": "CC-BY-4.0",
             "sourceURL": "https://github.com/hainguyents13/mechvibes",
         }),
         ("topre-purple-hybrid-pbt", 0.084, {
@@ -496,14 +617,85 @@ def main():
             "accentRGB": [0.56, 0.36, 0.82],
             "housingRGB": [0.22, 0.22, 0.25],
             "isRetroIBM": False,
-            "author": "Mechvibes",
-            "license": "MIT",
+            "author": "Hai Nguyen (Mechvibes)",
+            "license": "CC-BY-4.0",
+            "sourceURL": "https://github.com/hainguyents13/mechvibes",
+        }),
+        ("eg-crystal-purple", 0.082, {
+            "id": "eg-crystal-purple",
+            "order": 75,
+            "name": "EG Crystal Purple",
+            "shortName": "Crystal Purple",
+            "subtitle": "Tactile · Everglide",
+            "year": "EG",
+            "badge": "Snappy",
+            "summary": "Real per-key recording of Everglide Crystal Purple tactile switches—clean, lively snap.",
+            "stemStyle": "cherryMX",
+            "accentRGB": [0.62, 0.36, 0.88],
+            "housingRGB": [0.82, 0.80, 0.88],
+            "isRetroIBM": False,
+            "author": "Hai Nguyen (Mechvibes)",
+            "license": "CC-BY-4.0",
+            "sourceURL": "https://github.com/hainguyents13/mechvibes",
+        }),
+        ("eg-oreo", 0.082, {
+            "id": "eg-oreo",
+            "order": 80,
+            "name": "EG Oreo",
+            "shortName": "EG Oreo",
+            "subtitle": "Tactile · Everglide",
+            "year": "EG",
+            "badge": "Poppy",
+            "summary": "Real per-key recording of Everglide Oreo tactile switches—rounded, poppy acoustic profile.",
+            "stemStyle": "cherryMX",
+            "accentRGB": [0.90, 0.90, 0.92],
+            "housingRGB": [0.16, 0.16, 0.18],
+            "isRetroIBM": False,
+            "author": "Hai Nguyen (Mechvibes)",
+            "license": "CC-BY-4.0",
+            "sourceURL": "https://github.com/hainguyents13/mechvibes",
+        }),
+        ("cherrymx-brown-abs", 0.078, {
+            "id": "cherry-mx-brown-abs",
+            "order": 85,
+            "name": "MX Brown (ABS)",
+            "shortName": "MX Brown ABS",
+            "subtitle": "Tactile · ABS Caps",
+            "year": "ABS",
+            "badge": "Crisp",
+            "summary": "Real per-key recording of Cherry MX Brown tactile switches with ABS keycaps—lighter, slightly brighter clack.",
+            "stemStyle": "cherryMX",
+            "accentRGB": [0.66, 0.43, 0.27],
+            "housingRGB": [0.25, 0.26, 0.29],
+            "isRetroIBM": False,
+            "author": "Hai Nguyen (Mechvibes)",
+            "license": "CC-BY-4.0",
+            "sourceURL": "https://github.com/hainguyents13/mechvibes",
+        }),
+        ("cherrymx-black-abs", 0.080, {
+            "id": "cherry-mx-black-abs",
+            "order": 90,
+            "name": "MX Black (ABS)",
+            "shortName": "MX Black ABS",
+            "subtitle": "Heavy Linear · ABS",
+            "year": "ABS",
+            "badge": "Deep",
+            "summary": "Real per-key recording of heavy Cherry MX Black linear switches with ABS keycaps—punchy, crisp bottom-out.",
+            "stemStyle": "cherryMX",
+            "accentRGB": [0.54, 0.57, 0.62],
+            "housingRGB": [0.24, 0.25, 0.28],
+            "isRetroIBM": False,
+            "author": "Hai Nguyen (Mechvibes)",
+            "license": "CC-BY-4.0",
             "sourceURL": "https://github.com/hainguyents13/mechvibes",
         }),
     ]
 
     for folder, trms, meta in mv_packs:
-        build_mechvibes(src_dir, out_dir, folder, meta, target_rms=trms)
+        if os.path.isdir(os.path.join(src_dir, "mechvibes", folder)):
+            build_mechvibes(src_dir, out_dir, folder, meta, target_rms=trms)
+        else:
+            print(f"  [skip] {meta['id']} (mechvibes/{folder} not found)")
 
     print("Done.")
 
