@@ -1,0 +1,195 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-arm64:
+    name: macOS (arm64)
+    runs-on: macos-15
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_ENV_HINTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt6 and pkgconf
+        run: brew install qtbase pkgconf
+
+      - name: Set bundle version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          plutil -replace CFBundleShortVersionString -string "$VER" Resources/Info.plist
+          plutil -replace CFBundleVersion -string "${GITHUB_RUN_NUMBER}" Resources/Info.plist
+
+      - name: Lint and run core tests
+        run: |
+          bash -n bin/clackety scripts/build-app.sh scripts/install-linux.sh packaging/arch/PKGBUILD
+          python3 -m py_compile bin/clackety-import.py
+          plutil -lint Resources/Info.plist
+          make test
+
+      - name: Build & bundle self-contained Clackety.app
+        run: make app
+
+      - name: Package zip and dmg
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME}"
+          else
+            VER="dev-${GITHUB_SHA::7}"
+          fi
+          mkdir -p out dmg-stage
+          ditto -c -k --sequesterRsrc --keepParent dist/Clackety.app "out/clackety-${VER}-macos-arm64.zip"
+          cp -R dist/Clackety.app dmg-stage/Clackety.app
+          ln -s /Applications dmg-stage/Applications
+          hdiutil create -volname "Clackety" -srcfolder dmg-stage -ov -format UDZO "out/Clackety-${VER}-macos-arm64.dmg"
+          ls -lh out/
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: clackety-macos-arm64
+          path: out/*
+          if-no-files-found: error
+
+  build-linux:
+    name: Linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            pkg-config \
+            libpipewire-0.3-dev \
+            libasound2-dev \
+            qt6-base-dev \
+            python3
+          pkg-config --modversion libpipewire-0.3 Qt6Widgets
+
+      - name: Lint scripts
+        run: |
+          bash -n bin/clackety scripts/install-linux.sh packaging/arch/PKGBUILD
+          python3 -m py_compile bin/clackety-import.py
+
+      - name: Build daemon and Qt6 GUI
+        run: make WITH_GUI=1 all
+
+      - name: Run core tests
+        run: |
+          make test
+          ./build/clacketyd --list
+
+      - name: Package tarball
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME}"
+          else
+            VER="dev-${GITHUB_SHA::7}"
+          fi
+          ARCH="${{ matrix.arch }}"
+          PKG="clackety-${VER}-linux-${ARCH}"
+          STAGE="stage/${PKG}"
+          mkdir -p "$STAGE" out
+          make DESTDIR="$(pwd)/$STAGE" PREFIX=/usr install
+          install -Dm644 packaging/linux/clackety.service "$STAGE/usr/lib/systemd/user/clackety.service"
+          install -Dm644 packaging/linux/hyprland.conf "$STAGE/usr/share/doc/clackety/hyprland.conf"
+          install -Dm644 packaging/linux/waybar-module.jsonc "$STAGE/usr/share/doc/clackety/waybar-module.jsonc"
+          install -Dm644 Resources/Sounds/LICENSES.md "$STAGE/usr/share/licenses/clackety/LICENSES.md"
+          install -Dm644 packaging/arch/PKGBUILD "$STAGE/packaging/arch/PKGBUILD"
+          cp README.md "$STAGE/"
+          if [[ -f LICENSE ]]; then cp LICENSE "$STAGE/"; fi
+
+          cat <<'EOF' > "$STAGE/install.sh"
+          #!/usr/bin/env bash
+          set -euo pipefail
+          DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+          PREFIX="${PREFIX:-/usr/local}"
+          sudo cp -a "$DIR/usr/." "${PREFIX}/"
+          UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+          mkdir -p "$UNIT_DIR"
+          sed "s|/usr/bin/clacketyd|${PREFIX}/bin/clacketyd|g" \
+            "$DIR/usr/lib/systemd/user/clackety.service" > "$UNIT_DIR/clackety.service"
+          systemctl --user daemon-reload || true
+          systemctl --user enable --now clackety.service || true
+          if ! id -nG "$USER" | tr ' ' '\n' | grep -qx input; then
+            echo "Run: sudo usermod -aG input $USER   (then log out and back in for global evdev capture)"
+          fi
+          echo "Installed Clackety to ${PREFIX}."
+          EOF
+          chmod 755 "$STAGE/install.sh"
+
+          tar -C stage -czf "out/${PKG}.tar.gz" "$PKG"
+          ls -lh out/
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: clackety-linux-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [build-macos-arm64, build-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        working-directory: release-assets
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat <<EOF > release-notes.md
+          ### Downloads
+          - **macOS (Apple Silicon / arm64):** \`Clackety-${TAG}-macos-arm64.dmg\` or \`clackety-${TAG}-macos-arm64.zip\` (self-contained; Qt6 6.x frameworks bundled inside \`Clackety.app\`, requires macOS 15+).
+            - *Note:* CI builds are ad-hoc signed. If Gatekeeper prompts on first launch, run \`xattr -dr com.apple.quarantine /Applications/Clackety.app\`. To keep Input Monitoring granted across rebuilds, run \`make setup-signing && make install\` from source.
+          - **Linux (x86_64):** \`clackety-${TAG}-linux-x86_64.tar.gz\`
+          - **Linux (arm64 / aarch64):** \`clackety-${TAG}-linux-arm64.tar.gz\`
+            - Extract and run \`./install.sh\` (dynamically linked against PipeWire and Qt6 6.4+ — or build natively on Arch/CachyOS/Omarchy with \`cd packaging/arch && makepkg -si\`).
+          - **Checksums:** \`SHA256SUMS.txt\`
+          EOF
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Clackety $TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" release-assets/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Clackety $TAG" \
+              --notes-file release-notes.md \
+              --generate-notes
+          fi

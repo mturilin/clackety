@@ -1,0 +1,15 @@
+// Optional Omarchy / Waybar module for Clackety
+// 1. Add "custom/clackety" to modules-right in ~/.config/waybar/config.jsonc
+// 2. Paste this block into ~/.config/waybar/config.jsonc:
+{
+  "custom/clackety": {
+    "exec": "clackety waybar",
+    "return-type": "json",
+    "interval": 5,
+    "signal": 9,
+    "on-click": "clackety menu",
+    "on-click-right": "clackety toggle",
+    "on-scroll-up": "clackety volume +5",
+    "on-scroll-down": "clackety volume -5"
+  }
+}

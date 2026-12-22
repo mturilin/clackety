@@ -1,0 +1,11 @@
+build/
+dist/
+.build/
+.swiftpm/
+packaging/arch/pkg/
+packaging/arch/src/
+*.pkg.tar.*
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+.DS_Store

@@ -1,0 +1,38 @@
+# Maintainer: Clackety Contributors
+pkgname=clackety
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="Low-latency mechanical keyboard sound emulator (IBM Model M, Cherry MX, Topre, Mechvibes packs) with shared C11 core and Qt6 GUI"
+arch=('aarch64' 'x86_64')
+url="https://github.com/mturilin/clackety"
+license=('GPL-2.0-only' 'MIT')
+depends=('pipewire' 'python')
+makedepends=('gcc' 'pkgconf' 'make' 'qt6-base')
+optdepends=(
+    'qt6-base: native Qt6 GUI & KDE Plasma system tray app (clackety-gui)'
+    'ffmpeg: import OGG/MP3/M4A Mechvibes soundpacks'
+    'walker: interactive Omarchy soundpack picker (clackety menu)'
+    'fzf: terminal interactive soundpack picker'
+    'waybar: menu bar status module (clackety waybar)'
+)
+source=()
+
+build() {
+    local root="${startdir}/../.."
+    make -C "${root}" clean
+    make -C "${root}" all
+}
+
+check() {
+    local root="${startdir}/../.."
+    make -C "${root}" test
+}
+
+package() {
+    local root="${startdir}/../.."
+    make -C "${root}" DESTDIR="${pkgdir}" PREFIX=/usr install
+    install -Dm644 "${root}/packaging/linux/clackety.service" "${pkgdir}/usr/lib/systemd/user/clackety.service"
+    install -Dm644 "${root}/packaging/linux/hyprland.conf" "${pkgdir}/usr/share/doc/clackety/hyprland.conf"
+    install -Dm644 "${root}/packaging/linux/waybar-module.jsonc" "${pkgdir}/usr/share/doc/clackety/waybar-module.jsonc"
+    install -Dm644 "${root}/Resources/Sounds/LICENSES.md" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSES.md"
+}

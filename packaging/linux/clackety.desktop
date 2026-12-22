@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Clackety
+GenericName=Mechanical Keyboard Sound Emulator
+Comment=Low-latency IBM Model M, Cherry MX, and Topre keyboard sounds
+Exec=clackety-gui
+Icon=clackety
+Terminal=false
+Categories=Utility;Audio;Settings;
+Keywords=keyboard;mechanical;ibm;cherry;sound;clicky;
+StartupNotify=false

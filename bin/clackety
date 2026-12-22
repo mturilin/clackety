@@ -1,0 +1,212 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SOCK="${XDG_RUNTIME_DIR:-/tmp}/clackety.sock"
+if [[ -z "${XDG_RUNTIME_DIR:-}" ]]; then
+    SOCK="/tmp/clackety-$(id -u).sock"
+fi
+
+send_cmd() {
+    local cmd="$1"
+    if [[ ! -S "$SOCK" ]]; then
+        echo '{"error":"clacketyd is not running (start with: systemctl --user start clackety)"}' >&2
+        return 1
+    fi
+    python3 -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.settimeout(2.0)
+s.connect(sys.argv[1])
+s.sendall((sys.argv[2] + "\n").encode())
+out = []
+while True:
+    chunk = s.recv(4096)
+    if not chunk: break
+    out.append(chunk)
+s.close()
+sys.stdout.write(b"".join(out).decode("utf-8", errors="replace"))
+' "$SOCK" "$cmd"
+}
+
+find_importer() {
+    local dir
+    dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    for cand in "$dir/clackety-import.py" "/usr/share/clackety/clackety-import.py" "/usr/local/share/clackety/clackety-import.py"; do
+        if [[ -f "$cand" ]]; then
+            echo "$cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+cmd="${1:-status}"
+shift || true
+
+case "$cmd" in
+    status)
+        if [[ "${1:-}" == "--json" ]]; then
+            send_cmd "status"
+        else
+            raw="$(send_cmd "status")"
+            python3 -c '
+import json, sys
+d = json.loads(sys.argv[1])
+state = "Active" if d["enabled"] else "Muted"
+if d.get("permissionDenied"): state = "Permission needed (add user to input group)"
+print(f"Clackety: {state}")
+print(f"  Pack:      {d[\"packName\"]} ({d[\"packID\"]})")
+print(f"  Volume:    {d[\"volume\"]}%  Pitch: {d[\"pitch\"]:+d}%  Variation: {d[\"variation\"]}%  Stereo: {d[\"stereo\"]}%  Key-up: {d[\"keyUpVolume\"]}%")
+print(f"  Backend:   {d[\"backend\"]}  Keyboards: {d[\"keyboards\"]}")
+' "$raw"
+        fi
+        ;;
+
+    waybar)
+        if [[ ! -S "$SOCK" ]]; then
+            echo '{"text":"󰌐","tooltip":"Clackety daemon stopped","class":"stopped"}'
+            exit 0
+        fi
+        raw="$(send_cmd "status")"
+        python3 -c '
+import json, sys
+d = json.loads(sys.argv[1])
+if d.get("permissionDenied"):
+    out = {"text": "󰌌 !", "tooltip": "Clackety: add user to input group (sudo usermod -aG input $USER)", "class": "warning"}
+elif not d["enabled"]:
+    out = {"text": "󰌐", "tooltip": f"Clackety (Muted) · {d[\"packName\"]}", "class": "muted"}
+else:
+    out = {
+        "text": f"󰌌 {d[\"shortName\"]}",
+        "tooltip": f"Clackety · {d[\"packName\"]} ({d[\"volume\"]}%)\nLeft-click: switch pack · Right-click: mute · Scroll: volume",
+        "class": "active"
+    }
+print(json.dumps(out))
+' "$raw"
+        ;;
+
+    menu)
+        packs_json="$(send_cmd "list")"
+        status_json="$(send_cmd "status")"
+        lines="$(python3 -c '
+import json, sys
+packs = json.loads(sys.argv[1])
+st = json.loads(sys.argv[2])
+toggle = "Unmute Clackety" if not st["enabled"] else "Mute Clackety"
+print(f"__toggle__\t{toggle}")
+print("__test__\tPlay Sound Test")
+for p in packs:
+    mark = "● " if p["active"] else "  "
+    sub = f" — {p[\"subtitle\"]}" if p.get("subtitle") else ""
+    print(f"{p[\"id\"]}\t{mark}{p[\"name\"]}{sub}")
+' "$packs_json" "$status_json")"
+
+        labels="$(printf '%s\n' "$lines" | cut -f2-)"
+        choice=""
+        if command -v walker >/dev/null 2>&1 && [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+            choice="$(printf '%s\n' "$labels" | walker --dmenu -p "Clackety" 2>/dev/null || true)"
+        elif command -v fuzzel >/dev/null 2>&1 && [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+            choice="$(printf '%s\n' "$labels" | fuzzel --dmenu -p "Clackety: " 2>/dev/null || true)"
+        elif command -v wofi >/dev/null 2>&1 && [[ -n "${WAYLAND_DISPLAY:-}" ]]; then
+            choice="$(printf '%s\n' "$labels" | wofi --dmenu -p "Clackety" 2>/dev/null || true)"
+        elif command -v rofi >/dev/null 2>&1; then
+            choice="$(printf '%s\n' "$labels" | rofi -dmenu -p "Clackety" 2>/dev/null || true)"
+        elif command -v fzf >/dev/null 2>&1; then
+            choice="$(printf '%s\n' "$labels" | fzf --prompt="Clackety > " --height=40% --reverse || true)"
+        else
+            echo "Install walker, fuzzel, wofi, rofi, or fzf for interactive menu (or use: clackety list / clackety set <id>)." >&2
+            exit 1
+        fi
+
+        [[ -z "$choice" ]] && exit 0
+        sel_id="$(printf '%s\n' "$lines" | awk -F'\t' -v c="$choice" '$2 == c { print $1; exit }')"
+        case "$sel_id" in
+            __toggle__) send_cmd "toggle" >/dev/null ;;
+            __test__)   send_cmd "test" >/dev/null ;;
+            "")         ;;
+            *)          send_cmd "pack $sel_id" >/dev/null ;;
+        esac
+        pkill -RTMIN+9 waybar 2>/dev/null || true
+        ;;
+
+    list)
+        raw="$(send_cmd "list")"
+        python3 -c '
+import json, sys
+for p in json.loads(sys.argv[1]):
+    mark = "*" if p["active"] else " "
+    tag = " [imported]" if p["custom"] else ""
+    print(f"{mark} {p[\"id\"]:38s} {p[\"name\"]}{tag}")
+' "$raw"
+        ;;
+
+    toggle|mute|unmute|next|reload|reset|test|quit)
+        send_cmd "$cmd" >/dev/null
+        pkill -RTMIN+9 waybar 2>/dev/null || true
+        ;;
+
+    set|pack)
+        [[ $# -ge 1 ]] || { echo "usage: clackety set <pack-id>" >&2; exit 2; }
+        send_cmd "pack $1" >/dev/null
+        pkill -RTMIN+9 waybar 2>/dev/null || true
+        ;;
+
+    remove|rm)
+        [[ $# -ge 1 ]] || { echo "usage: clackety remove <pack-id>" >&2; exit 2; }
+        send_cmd "remove $1" >/dev/null
+        pkill -RTMIN+9 waybar 2>/dev/null || true
+        ;;
+
+    volume|pitch|variation|stereo|keyup-volume|keyup|modifiers)
+        [[ $# -ge 1 ]] || { echo "usage: clackety $cmd <value>" >&2; exit 2; }
+        send_cmd "$cmd $1" >/dev/null
+        pkill -RTMIN+9 waybar 2>/dev/null || true
+        ;;
+
+    import)
+        [[ $# -ge 1 ]] || { echo "usage: clackety import <mechvibes.zip|folder>" >&2; exit 2; }
+        importer="$(find_importer)" || { echo "error: clackety-import.py not found" >&2; exit 1; }
+        pack_id="$(python3 "$importer" "$1")"
+        echo "Imported: $pack_id"
+        if [[ -S "$SOCK" ]]; then
+            send_cmd "reload" >/dev/null
+            send_cmd "pack $pack_id" >/dev/null
+            pkill -RTMIN+9 waybar 2>/dev/null || true
+        fi
+        ;;
+
+    gui)
+        exec clackety-gui "$@"
+        ;;
+
+    help|-h|--help)
+        cat <<'EOF'
+Clackety CLI (Linux / CachyOS / Omarchy / KDE)
+
+Usage:
+  clackety gui [--tray]         Launch the native Qt6 GUI & KDE system tray app
+  clackety status [--json]      Show active soundpack and settings
+  clackety list                 List all bundled & imported soundpacks
+  clackety menu                 Open interactive picker (walker/fuzzel/wofi/rofi/fzf)
+  clackety set <pack-id>        Switch to a soundpack
+  clackety next                 Cycle to the next soundpack
+  clackety remove <pack-id>     Delete an imported soundpack
+  clackety toggle|mute|unmute   Toggle sound on/off
+  clackety volume <0-100|+5|-5> Adjust volume
+  clackety pitch <-25..25>      Adjust pitch shift (%)
+  clackety variation <0-100>    Adjust per-keystroke variation (%)
+  clackety stereo <0-100>       Adjust stereo width (%)
+  clackety keyup-volume <0-150> Adjust key-up loudness (%)
+  clackety keyup <on|off>       Toggle key-up sounds
+  clackety modifiers <on|off>   Toggle modifier key sounds
+  clackety import <zip|dir>     Import a Mechvibes v1/v2 soundpack
+  clackety test                 Play a typing burst preview
+  clackety waybar               Emit Waybar JSON module output
+EOF
+        ;;
+
+    *)
+        echo "Unknown command: $cmd (try: clackety help)" >&2
+        exit 2
+        ;;
+esac
