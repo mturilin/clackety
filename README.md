@@ -7,11 +7,11 @@
 <p align="center">
   <a href="https://github.com/mturilin/clackety/releases/latest"><strong>Download Latest</strong></a>
   &nbsp;·&nbsp;
-  <a href="#-remember-how-typing-used-to-feel">Why Clackety</a>
+  <a href="#why-clackety">Why Clackety</a>
   &nbsp;·&nbsp;
-  <a href="#-choose-your-sound">Soundpacks</a>
+  <a href="#soundpacks">Soundpacks</a>
   &nbsp;·&nbsp;
-  <a href="#-under-the-hood--building-from-source">Under the Hood</a>
+  <a href="#under-the-hood">Under the Hood</a>
 </p>
 
 <br />
@@ -27,6 +27,7 @@
   </tr>
 </table>
 
+<a id="why-clackety"></a>
 ## 🎧 Remember how typing used to feel?
 
 Modern laptops are remarkably fast and whisper-quiet — and because of that, typing on them can feel strangely numb. You tap a flat, almost silent key and wait for letters to appear on screen. Something small gets lost: the physical rhythm of working with a machine that actually answers back.
@@ -44,6 +45,7 @@ Of course, you cannot always carry a five-pound buckling-spring keyboard to a ca
 - **📦 Bring your own favorites** — Already collect Mechvibes soundpacks? Import any Mechvibes v1/v2 or Clackety folder or `.zip` and keep it right alongside the built-in switches.
 - **🔒 Quiet, light, and private** — Lives softly in your menu bar or KDE system tray, pauses automatically in macOS password fields, toggles anywhere with `⌃⌥⌘K` on macOS, and never translates, logs, stores, or transmits a single character you type.
 
+<a id="soundpacks"></a>
 ## 🎛️ Choose your sound
 
 Seven classic switches are bundled in [Resources/Sounds/](Resources/Sounds/) — recorded at 48 kHz, trimmed cleanly to the onset, and loudness-matched so switching feels effortless:
@@ -79,6 +81,7 @@ Click **+ Import Pack** in the **Switches** tab and pick any Mechvibes v1/v2 or 
 
 Right-click any imported card to remove it.
 
+<a id="under-the-hood"></a>
 ## 🛠️ Under the Hood & Building from Source
 
 Clackety is powered by a shared C11 audio engine and a single shared Qt6 (C++17, zero-MOC) GUI across macOS and Linux (CachyOS / Omarchy / KDE Plasma 6 on ARM64 & `x86_64`).
