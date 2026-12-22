@@ -61,7 +61,6 @@ public:
         setWindowTitle("Clackety");
         setWindowIcon(makeTrayIcon(true, false, false));
         setWindowFlags(Qt::Window | Qt::WindowTitleHint | Qt::WindowSystemMenuHint | Qt::WindowCloseButtonHint);
-        setFixedWidth(388);
         setAutoFillBackground(true);
         lastHideTimer_.start();
 
@@ -69,6 +68,7 @@ public:
         if (enableTray_) setupTray();
         applyTheme();
         refreshAll();
+        selectTab(0);
 
         statusTimer_ = new QTimer(this);
         statusTimer_->setTimerType(Qt::CoarseTimer);
@@ -112,7 +112,7 @@ public:
 
     void showAndFocus() {
         refreshAll();
-        adjustSize();
+        updateWindowHeight();
         if (!positionedOnce_) {
             positionWindow();
             positionedOnce_ = true;
@@ -150,9 +150,18 @@ public:
     }
 
     void updateWindowHeight() {
-        if (layout()) layout()->activate();
-        const int h = sizeHint().height();
-        if (h > 100) setFixedHeight(h);
+        if (switchesPage_) {
+            switchesPage_->updateGeometry();
+            if (switchesPage_->layout()) switchesPage_->layout()->invalidate();
+        }
+        if (tunePage_) {
+            tunePage_->updateGeometry();
+            if (tunePage_->layout()) tunePage_->layout()->invalidate();
+        }
+        if (layout()) {
+            layout()->invalidate();
+            layout()->activate();
+        }
     }
 
     void requestQuit() {
@@ -298,9 +307,13 @@ private:
         auto *root = new QVBoxLayout(this);
         root->setContentsMargins(16, 14, 16, 12);
         root->setSpacing(10);
+        root->setSizeConstraint(QLayout::SetFixedSize);
 
         // Header
-        auto *header = new QHBoxLayout();
+        auto *headerHost = new QWidget();
+        headerHost->setFixedWidth(356);
+        auto *header = new QHBoxLayout(headerHost);
+        header->setContentsMargins(0, 0, 0, 0);
         header->setSpacing(10);
         header->addWidget(new HeaderEmblemWidget());
 
@@ -330,10 +343,11 @@ private:
             refreshStatus();
         });
         header->addWidget(enableSwitch_);
-        root->addLayout(header);
+        root->addWidget(headerHost);
 
         // Permission / daemon banner
         bannerFrame_ = new RoundedCardFrame(10.0);
+        bannerFrame_->setFixedWidth(356);
         auto *bLay = new QVBoxLayout(bannerFrame_);
         bLay->setContentsMargins(10, 9, 10, 9);
         bLay->setSpacing(6);
@@ -370,6 +384,7 @@ private:
 
         // Audio / import error banner
         errorFrame_ = new RoundedCardFrame(8.0);
+        errorFrame_->setFixedWidth(356);
         auto *eLay = new QHBoxLayout(errorFrame_);
         eLay->setContentsMargins(9, 7, 9, 7);
         errorLabel_ = new QLabel();
@@ -382,18 +397,23 @@ private:
 
         // Segmented tab bar
         tabBar_ = new SegmentedTabBar("Switches", "Tune");
+        tabBar_->setFixedWidth(356);
         tabBar_->setOnChanged([this](int idx) { selectTab(idx); });
         root->addWidget(tabBar_);
 
         switchesPage_ = buildSwitchesPage();
         tunePage_ = buildTunePage();
+        tunePage_->hide();
         root->addWidget(switchesPage_);
         root->addWidget(tunePage_);
 
         root->addWidget(makeDivider());
 
         // Footer
-        auto *footer = new QHBoxLayout();
+        auto *footerHost = new QWidget();
+        footerHost->setFixedWidth(356);
+        auto *footer = new QHBoxLayout(footerHost);
+        footer->setContentsMargins(0, 0, 0, 0);
         footer->setSpacing(6);
         footerLeft_ = new QLabel();
         footerLeft_->setFont(uiFont(10));
@@ -426,16 +446,17 @@ private:
         footer->addStretch();
         footer->addWidget(footerHint_);
         footer->addWidget(quitBtn_);
-        root->addLayout(footer);
-
-        selectTab(0);
+        root->addWidget(footerHost);
     }
 
     QWidget *buildSwitchesPage() {
         auto *page = new QWidget();
+        page->setFixedWidth(356);
+        page->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         auto *lay = new QVBoxLayout(page);
         lay->setContentsMargins(0, 2, 0, 0);
         lay->setSpacing(9);
+        lay->setSizeConstraint(QLayout::SetMinimumSize);
 
         auto *secRow = new QHBoxLayout();
         auto *secLbl = new QLabel("RECORDED SOUNDPACKS");
@@ -455,6 +476,8 @@ private:
         packScroll_ = new QScrollArea();
         packScroll_->setWidgetResizable(true);
         packScroll_->setFrameShape(QFrame::NoFrame);
+        packScroll_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        packScroll_->setFixedHeight(340);
         packScroll_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         packScroll_->setStyleSheet("QScrollArea { background: transparent; } QScrollArea > QWidget > QWidget { background: transparent; }");
         packScroll_->viewport()->setAutoFillBackground(false);
@@ -481,6 +504,7 @@ private:
         summaryLabel_ = new QLabel();
         summaryLabel_->setFont(uiFont(10));
         summaryLabel_->setWordWrap(true);
+        summaryLabel_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
         summaryLabel_->setMinimumHeight(26);
         secondaryLabels_.push_back(summaryLabel_);
         descRow->addWidget(yearBadge_, 0, Qt::AlignTop);
@@ -512,6 +536,8 @@ private:
 
         // Recessed mini keycap tray
         trayFrame_ = new RoundedCardFrame(11.0);
+        trayFrame_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        trayFrame_->setFixedHeight(85);
         auto *tLay = new QVBoxLayout(trayFrame_);
         tLay->setContentsMargins(7, 7, 7, 7);
         tLay->setSpacing(5);
@@ -554,9 +580,12 @@ private:
 
     QWidget *buildTunePage() {
         auto *page = new QWidget();
+        page->setFixedWidth(356);
+        page->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         auto *lay = new QVBoxLayout(page);
         lay->setContentsMargins(0, 2, 0, 0);
         lay->setSpacing(10);
+        lay->setSizeConstraint(QLayout::SetMinimumSize);
 
         lay->addWidget(buildVolumeBar(&volIconTn_, &volSliderTn_, &volPctTn_));
 
@@ -675,7 +704,6 @@ private:
         });
         bot->addWidget(resetBtn_);
         lay->addLayout(bot);
-        page->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         return page;
     }
 
@@ -999,6 +1027,7 @@ private:
         packGridHost_->setFixedHeight(naturalH);
         packScroll_->setFixedHeight(std::min(naturalH, maxH));
         packScroll_->setVerticalScrollBarPolicy(needsScroll ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+        packScroll_->updateGeometry();
         packGrid_->activate();
     }
 
@@ -1098,7 +1127,11 @@ private:
                                       .arg(ac.red()).arg(ac.green()).arg(ac.blue())
                                       .arg(theme_.dark ? 62 : 30)
                                       .arg(acText.red()).arg(acText.green()).arg(acText.blue()));
-        summaryLabel_->setText(importStatus_.isEmpty() ? activePack_.summary : importStatus_);
+        const QString sumText = importStatus_.isEmpty() ? activePack_.summary : importStatus_;
+        if (summaryLabel_->text() != sumText) {
+            summaryLabel_->setText(sumText);
+            summaryLabel_->updateGeometry();
+        }
 
         QColor trayBg = (activePack_.isRetroIBM && !theme_.dark)
             ? QColor::fromRgbF(0.76, 0.74, 0.69)

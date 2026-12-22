@@ -116,7 +116,7 @@ int runImportPackCLI(const QString &sourcePath) {
     return proc.exitCode();
 }
 
-int runSnapshotUI(const QString &outDir, const QString &customDirArg) {
+int runSnapshotUI(const QString &outDir, const QString &customDirArg, const QString &packArg) {
     QDir().mkpath(outDir);
     QTemporaryDir tmp;
     if (!tmp.isValid()) {
@@ -147,6 +147,7 @@ int runSnapshotUI(const QString &outDir, const QString &customDirArg) {
     opts.disableHotkey = true;
 
     std::unique_ptr<clackety::ClacketyBackend> backend(clackety::createInProcBackend(opts));
+    if (!packArg.isEmpty()) backend->selectPack(packArg);
     clackety::ClacketyWindow win(backend.get(), false);
     win.setAttribute(Qt::WA_DontShowOnScreen, true);
     win.show();
@@ -157,6 +158,7 @@ int runSnapshotUI(const QString &outDir, const QString &customDirArg) {
         win.selectTab(tab);
         QApplication::processEvents();
         QApplication::processEvents();
+        std::printf("  %s: %dx%d\n", file.toUtf8().constData(), win.width(), win.height());
         QPixmap pm(win.size() * 2);
         pm.setDevicePixelRatio(2.0);
         pm.fill(Qt::transparent);
@@ -168,6 +170,11 @@ int runSnapshotUI(const QString &outDir, const QString &customDirArg) {
     capture(true, 0, "switches-dark.png");
     capture(false, 1, "tune-light.png");
     capture(true, 1, "tune-dark.png");
+    /* Verify hide/show + tab round-trip never collapses layout height */
+    win.hideToTray();
+    QApplication::processEvents();
+    win.showAndFocus();
+    capture(false, 0, "switches-after-reopen.png");
     win.close();
     std::printf("Saved snapshots to %s\n", outDir.toUtf8().constData());
     return 0;
@@ -180,6 +187,7 @@ int main(int argc, char **argv) {
     QString importPath;
     QString snapshotDir;
     QString snapshotCustomDir;
+    QString snapshotPack;
 
     for (int i = 1; i < argc; i++) {
         if (std::strcmp(argv[i], "--tray") == 0) {
@@ -190,6 +198,8 @@ int main(int argc, char **argv) {
             snapshotDir = QString::fromLocal8Bit(argv[++i]);
         } else if (std::strcmp(argv[i], "--snapshot-custom-dir") == 0 && i + 1 < argc) {
             snapshotCustomDir = QString::fromLocal8Bit(argv[++i]);
+        } else if (std::strcmp(argv[i], "--snapshot-pack") == 0 && i + 1 < argc) {
+            snapshotPack = QString::fromLocal8Bit(argv[++i]);
         }
     }
 
@@ -203,7 +213,7 @@ int main(int argc, char **argv) {
         return runImportPackCLI(importPath);
     }
     if (!snapshotDir.isEmpty()) {
-        return runSnapshotUI(snapshotDir, snapshotCustomDir);
+        return runSnapshotUI(snapshotDir, snapshotCustomDir, snapshotPack);
     }
 
     std::unique_ptr<clackety::ClacketyBackend> backend;
