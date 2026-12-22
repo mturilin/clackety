@@ -1,0 +1,3 @@
+# Exclude maintainer build/asset scripts and packaging metadata from GitHub's language bar.
+scripts/** linguist-detectable=false
+packaging/** linguist-detectable=false

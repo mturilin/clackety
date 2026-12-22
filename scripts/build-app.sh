@@ -44,11 +44,6 @@ else
     IDENTITY="-"
 fi
 
-if [[ ! -f "$ROOT_DIR/Resources/AppIcon.icns" ]]; then
-    echo "Generating AppIcon.icns..."
-    swift "$ROOT_DIR/scripts/generate-icon.swift"
-fi
-
 if [[ "$CONFIG" == "debug" ]]; then
     OPT_FLAGS="-O0 -g"
 else

@@ -5,7 +5,7 @@ ENGINE_SRCS := src/engine/engine.c
 
 ifeq ($(UNAME_S),Darwin)
 
-.PHONY: all app build test run install setup-signing icon clean
+.PHONY: all app build test run install setup-signing clean
 
 all: app
 
@@ -17,9 +17,6 @@ app:
 
 build:
 	./scripts/build-app.sh debug
-
-icon:
-	swift scripts/generate-icon.swift
 
 run: app
 	open dist/Clackety.app
