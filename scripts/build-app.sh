@@ -57,7 +57,7 @@ fi
 
 QT_CFLAGS="$(pkg-config --cflags Qt6Widgets)"
 QT_LIBS="$(pkg-config --libs Qt6Widgets)"
-APP_VERSION="$(plutil -extract CFBundleShortVersionString raw "$ROOT_DIR/Resources/Info.plist" 2>/dev/null || echo "2.0.2")"
+APP_VERSION="$(plutil -extract CFBundleShortVersionString raw "$ROOT_DIR/Resources/Info.plist" 2>/dev/null || echo "2.0.3")"
 VER_FLAG="-DCLACKETY_VERSION=\"${APP_VERSION}\""
 COMMON_WARN="-Wall -Wextra"
 MAC_FLAGS="-mmacosx-version-min=${MIN_MACOS}"

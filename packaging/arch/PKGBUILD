@@ -1,6 +1,6 @@
 # Maintainer: Clackety Contributors
 pkgname=clackety
-pkgver=2.0.2
+pkgver=2.0.3
 pkgrel=1
 pkgdesc="Low-latency mechanical keyboard sound emulator (IBM Model M, Cherry MX, Topre, Mechvibes packs) with shared C11 core and Qt6 GUI"
 arch=('aarch64' 'x86_64')

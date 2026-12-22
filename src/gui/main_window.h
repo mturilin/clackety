@@ -503,24 +503,6 @@ private:
         packScroll_->setWidget(packGridHost_);
         lay->addWidget(packScroll_);
 
-        // Selected pack year tag + summary
-        auto *descRow = new QHBoxLayout();
-        descRow->setSpacing(7);
-        descRow->setAlignment(Qt::AlignTop);
-        yearBadge_ = new QLabel("1986");
-        yearBadge_->setFont(uiFont(9, QFont::DemiBold, true));
-        yearBadge_->setAlignment(Qt::AlignCenter);
-        yearBadge_->setFixedHeight(17);
-        summaryLabel_ = new QLabel();
-        summaryLabel_->setFont(uiFont(10));
-        summaryLabel_->setWordWrap(true);
-        summaryLabel_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
-        summaryLabel_->setMinimumHeight(26);
-        secondaryLabels_.push_back(summaryLabel_);
-        descRow->addWidget(yearBadge_, 0, Qt::AlignTop);
-        descRow->addWidget(summaryLabel_, 1);
-        lay->addLayout(descRow);
-
         lay->addWidget(buildVolumeBar(&volIconSw_, &volSliderSw_, &volPctSw_));
 
         // Sound test header
@@ -1013,7 +995,6 @@ private:
             auto *card = new SwitchCardWidget(p, p.id == activePack_.id, theme_);
             QString id = p.id;
             card->setOnSelect([this, id]() {
-                importStatus_.clear();
                 backend_->selectPack(id);
                 refreshAll();
             });
@@ -1121,7 +1102,6 @@ private:
 
     void applyAccentAndPackVisuals() {
         const QColor ac = activePack_.accent;
-        const QColor acText = readableAccent(ac, theme_.dark);
         enableSwitch_->setAccent(ac);
         keyUpSwitch_->setAccent(ac);
         modSwitch_->setAccent(ac);
@@ -1132,17 +1112,6 @@ private:
 #endif
         for (auto *sl : { volSliderSw_, volSliderTn_, pitchSlider_, varSlider_, stereoSlider_, upVolSlider_ }) {
             sl->setStyleColors(ac, theme_.sliderTrack, theme_.dark);
-        }
-
-        yearBadge_->setText(activePack_.year.isEmpty() ? "REC" : activePack_.year);
-        yearBadge_->setStyleSheet(QString("background: rgba(%1,%2,%3,%4); color: rgb(%5,%6,%7); border-radius: 4px; padding: 0 5px; margin-top: 1px;")
-                                      .arg(ac.red()).arg(ac.green()).arg(ac.blue())
-                                      .arg(theme_.dark ? 62 : 30)
-                                      .arg(acText.red()).arg(acText.green()).arg(acText.blue()));
-        const QString sumText = importStatus_.isEmpty() ? activePack_.summary : importStatus_;
-        if (summaryLabel_->text() != sumText) {
-            summaryLabel_->setText(sumText);
-            summaryLabel_->updateGeometry();
         }
 
         QColor trayBg = (activePack_.isRetroIBM && !theme_.dark)
@@ -1251,8 +1220,6 @@ private:
     void runImport(const QString &importer, const QString &sourcePath) {
         importBtn_->setEnabled(false);
         importBtn_->setText("Importing…");
-        importStatus_ = "Converting and trimming soundpack…";
-        summaryLabel_->setText(importStatus_);
 
         auto *proc = new QProcess(this);
         QStringList args = { importer, sourcePath };
@@ -1267,13 +1234,10 @@ private:
                     QString err = QString::fromUtf8(proc->readAllStandardError()).trimmed();
                     proc->deleteLater();
                     if (code == 0 && !out.isEmpty()) {
-                        importStatus_ = "Imported soundpack successfully.";
                         backend_->reloadPacks();
                         backend_->selectPack(out);
                         refreshAll();
                     } else {
-                        importStatus_.clear();
-                        summaryLabel_->setText(activePack_.summary);
                         QMessageBox::warning(this, "Import Failed", err.isEmpty() ? "Could not import pack." : err);
                     }
                 });
@@ -1300,7 +1264,6 @@ private:
     AppStatus status_;
     PackItem activePack_ = PackItem::fallback();
     std::vector<PackItem> packs_;
-    QString importStatus_;
     QString loginError_;
     QElapsedTimer lastHideTimer_;
 
@@ -1331,8 +1294,6 @@ private:
     QWidget *packGridHost_ = nullptr;
     QGridLayout *packGrid_ = nullptr;
     std::vector<SwitchCardWidget *> packCards_;
-    QLabel *yearBadge_ = nullptr;
-    QLabel *summaryLabel_ = nullptr;
 
     SpeakerIconButton *volIconSw_ = nullptr;
     AccentSlider *volSliderSw_ = nullptr;

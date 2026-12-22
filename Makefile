@@ -54,7 +54,7 @@ else
 
 CC ?= cc
 CXX ?= c++
-VERSION ?= 2.0.2
+VERSION ?= 2.0.3
 CFLAGS ?= -O3 -std=c11 -D_DEFAULT_SOURCE -Wall -Wextra -Werror -Wno-format-truncation -pthread
 CXXFLAGS ?= -O2 -std=c++17 -fPIC -Wall -Wextra -pthread
 CFLAGS += -DCLACKETY_VERSION='"$(VERSION)"'
