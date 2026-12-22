@@ -1,7 +1,7 @@
 <h1 align="center">⌨️✨ Clackety</h1>
 
 <p align="center">
-  <em>Feel every word again. Real mechanical keyboard ASMR for macOS and Linux.</em>
+  <em>Feel every word. Real mechanical keyboard ASMR for macOS and Linux.</em>
 </p>
 
 <p align="center">
@@ -28,13 +28,13 @@
 </table>
 
 <a id="why-clackety"></a>
-## 🎧 Remember how typing used to feel?
+## 🎧 Why the sound of typing matters
 
-Modern laptops are remarkably fast and whisper-quiet — and because of that, typing on them can feel strangely numb. You tap a flat, almost silent key and wait for letters to appear on screen. Something small gets lost: the physical rhythm of working with a machine that actually answers back.
+There is a reason the mechanical keyboard community is thriving right now — from classic IBM Model Ms to modern custom builds with crisp Cherry MX or cushioned Topre switches. Every keystroke has weight, a sharp snap, or a soft, resonant *thock*. Compared to a flat, whisper-quiet laptop keyboard, it feels like working with a machine that actually answers back: calming ASMR while writing late at night, steady momentum when you are deep in code, and a grounded sense of feeling connected to your thoughts and your computer.
 
-Sit down at a 1986 IBM Model M, a crisp Cherry MX Blue, or a cushioned Topre board and your brain notices right away. Every keystroke has weight, a snap, or a soft, resonant *thock*. There is a quiet satisfaction in it — calming ASMR while writing late at night, steady momentum when you are deep in code, and a grounded sense of feeling connected to your thoughts and your computer.
+Of course, great mechanical keyboards are not cheap — and owning a few to explore different switches, keycaps, or classics like a Topre or Model M can easily run into hundreds of dollars. And even if you already have a favorite board sitting on your desk, you cannot always haul it to a café, a quiet office, or the couch without annoying the people sitting nearby.
 
-Of course, you cannot always carry a five-pound buckling-spring keyboard to a café, a quiet office, or the couch — and even if you do, the people sitting nearby probably will not thank you. **Clackety** brings that sound and presence back to whatever keyboard is already in front of you. Put on your headphones, pick a switch that fits your mood, and turn everyday typing into something you genuinely look forward to.
+**Clackety** brings that sound and presence to whatever keyboard is already in front of you, for free. Whether you want the satisfaction of real switch ASMR without spending a fortune, want to live with different switch sounds before buying hardware, or just want to slip on headphones and take your favorite sound on the go, pick a switch and start typing.
 
 ## 💛 Made for the feel
 
