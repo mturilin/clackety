@@ -1,6 +1,20 @@
-# Clackety
+<h1 align="center">⌨️✨ Clackety</h1>
 
-A unified, cross-platform, low-latency mechanical keyboard sound emulator for **macOS** and **Linux** (CachyOS / Omarchy / KDE Plasma 6 on ARM64 & `x86_64`). Clackety plays **real per-key microphone recordings**—IBM Model M buckling springs, Cherry MX switches, Topre, and imported Mechvibes v1/v2 soundpacks—with a shared **C11 audio engine** and a single shared **Qt6 (C++17, zero-MOC) GUI**.
+<p align="center">
+  <em>Feel every word again. Real mechanical keyboard ASMR for macOS and Linux.</em>
+</p>
+
+<p align="center">
+  <a href="https://github.com/mturilin/clackety/releases/latest"><strong>Download Latest</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#-remember-how-typing-used-to-feel">Why Clackety</a>
+  &nbsp;·&nbsp;
+  <a href="#-choose-your-sound">Soundpacks</a>
+  &nbsp;·&nbsp;
+  <a href="#-under-the-hood--building-from-source">Under the Hood</a>
+</p>
+
+<br />
 
 <table align="center">
   <tr>
@@ -13,7 +27,64 @@ A unified, cross-platform, low-latency mechanical keyboard sound emulator for **
   </tr>
 </table>
 
-## Architecture
+## 🎧 Remember how typing used to feel?
+
+Modern laptops are remarkably fast and whisper-quiet — and because of that, typing on them can feel strangely numb. You tap a flat, almost silent key and wait for letters to appear on screen. Something small gets lost: the physical rhythm of working with a machine that actually answers back.
+
+Sit down at a 1986 IBM Model M, a crisp Cherry MX Blue, or a cushioned Topre board and your brain notices right away. Every keystroke has weight, a snap, or a soft, resonant *thock*. There is a quiet satisfaction in it — calming ASMR while writing late at night, steady momentum when you are deep in code, and a grounded sense of feeling connected to your thoughts and your computer.
+
+Of course, you cannot always carry a five-pound buckling-spring keyboard to a café, a quiet office, or the couch — and even if you do, the people sitting nearby probably will not thank you. **Clackety** brings that sound and presence back to whatever keyboard is already in front of you. Put on your headphones, pick a switch that fits your mood, and turn everyday typing into something you genuinely look forward to.
+
+## 💛 Made for the feel
+
+- **🎙️ Real recordings, never fake clicks** — Every sound is a real 48 kHz microphone recording of an individual key, capturing both the downstroke and the subtle return when your finger lifts.
+- **⚡ Instant under your fingers** — Triggered directly on the native audio path so each click lands the moment you press a key, not a beat later. Your ears and fingertips stay in sync, so the illusion actually holds.
+- **🎚️ Shape it to your mood** — Shift pitch up or down, add gentle key-to-key variation so fast typing stays organic instead of robotic, widen the stereo spread across the board, or dial back key-up sounds.
+- **🎹 Play with switches like a desk toy** — Tap the sculpted mini keycaps (which even shift into retro IBM pebble-beige on the Model M) or just type straight inside the window with zero system alert beeps.
+- **📦 Bring your own favorites** — Already collect Mechvibes soundpacks? Import any Mechvibes v1/v2 or Clackety folder or `.zip` and keep it right alongside the built-in switches.
+- **🔒 Quiet, light, and private** — Lives softly in your menu bar or KDE system tray, pauses automatically in macOS password fields, toggles anywhere with `⌃⌥⌘K` on macOS, and never translates, logs, stores, or transmits a single character you type.
+
+## 🎛️ Choose your sound
+
+Seven classic switches are bundled in [Resources/Sounds/](Resources/Sounds/) — recorded at 48 kHz, trimmed cleanly to the onset, and loudness-matched so switching feels effortless:
+
+| Soundpack | Type | Keycaps | Feel & Vibe | Source | License |
+| --- | --- | --- | --- | --- | --- |
+| **IBM Model M** | Buckling Spring (70g) | PBT | Crisp vintage snap with unmistakable spring ring | [zevv/bucklespring](https://github.com/zevv/bucklespring) | GPL-2.0 |
+| **Cherry MX Blue** | Clicky | PBT | Bright, lively click with a fuller body | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
+| **MX Blue (ABS)** | Clicky | ABS | Sharper, snappier high-end clack | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
+| **Cherry MX Brown** | Tactile | PBT | Warm, understated bump — easy on the ears | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
+| **Cherry MX Black** | Heavy Linear | PBT | Deep, solid, steady bottom-out | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
+| **Cherry MX Red** | Light Linear | ABS | Quick, airy, effortless tap | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
+| **Topre Hybrid** | Electro-Capacitive | PBT | Soft, rounded, cozy *thock* | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
+
+See [Resources/Sounds/LICENSES.md](Resources/Sounds/LICENSES.md) for full attribution and license texts.
+
+## ⬇️ Get Clackety
+
+Prebuilt downloads are published on [GitHub Releases](https://github.com/mturilin/clackety/releases/latest) via [release.yml](.github/workflows/release.yml) (with checksums in `SHA256SUMS.txt`):
+
+- **macOS (Apple Silicon / arm64, macOS 15+):** Grab `Clackety-*-macos-arm64.dmg` (or `.zip`) and drag `Clackety.app` into `/Applications`. Qt6 is bundled right inside the app, so nothing else is required.
+  - *First launch:* CI builds are ad-hoc signed. If Gatekeeper prompts, run `xattr -dr com.apple.quarantine /Applications/Clackety.app`, then grant **Input Monitoring** when asked so Clackety can hear key presses across apps.
+- **Linux (`x86_64` & `arm64` / `aarch64`):** Grab the matching `clackety-*-linux-*.tar.gz`, extract it, and run `./install.sh` (dynamically linked against PipeWire and Qt6 6.4+).
+  - Add yourself to the `input` group once (`sudo usermod -aG input "$USER"`, then log out and back in) for global key capture.
+  - Using Arch, CachyOS, or Omarchy? You can also build a native package with [PKGBUILD](packaging/arch/PKGBUILD) below.
+
+## 📦 Adding Custom Soundpacks
+
+Click **+ Import Pack** in the **Switches** tab and pick any Mechvibes v1/v2 or Clackety folder or `.zip` archive (WAV, MP3, M4A, FLAC, and AIFF work natively on macOS via `afconvert`; OGG/Opus uses `ffmpeg` when installed).
+
+- **macOS CLI:** `/Applications/Clackety.app/Contents/MacOS/Clackety --import-pack ~/Downloads/my-pack.zip` (stored in `~/Library/Application Support/Clackety/Soundpacks/`).
+- **Linux CLI:** `clackety import ~/Downloads/my-pack.zip` (stored in `~/.local/share/clackety/soundpacks/`).
+
+Right-click any imported card to remove it.
+
+## 🛠️ Under the Hood & Building from Source
+
+Clackety is powered by a shared C11 audio engine and a single shared Qt6 (C++17, zero-MOC) GUI across macOS and Linux (CachyOS / Omarchy / KDE Plasma 6 on ARM64 & `x86_64`).
+
+<details>
+<summary><strong>Architecture & technical details</strong></summary>
 
 - **`src/core/`** — Pure C11 W3C/evdev/macOS key mapping, modifier tracker, WAV reader/writer, `pack.json` loader, and lock-free 64-voice MPSC mixer (planar float32 for CoreAudio, interleaved float32 for PipeWire/ALSA) with exact 1:1 playback at stock pitch and cubic Hermite resampling + soft-knee limiter above `0.86`.
 - **`src/engine/`** — Shared thread-safe controller managing pack discovery/caching, `config.json` persistence, preview wake timer, typing demo, and foreground keycap state.
@@ -24,32 +95,10 @@ A unified, cross-platform, low-latency mechanical keyboard sound emulator for **
 - **`src/daemon/`** — Lightweight Linux `clacketyd` daemon exposing the shared engine over `$XDG_RUNTIME_DIR/clackety.sock`.
 - **`bin/`** — Cross-platform `clackety-import.py` (Mechvibes v1/v2 → onset-trimmed 48 kHz mono WAV + `pack.json`) and Linux `clackety` CLI / Walker / Waybar helper.
 
-## Bundled Soundpacks
+</details>
 
-All bundled packs in [Resources/Sounds/](Resources/Sounds/) are 48 kHz 16-bit mono PCM recordings with individual press and release samples trimmed to sub-millisecond onset and loudness-matched across packs:
-
-| Soundpack | Type | Keycaps | Source | License |
-| --- | --- | --- | --- | --- |
-| **IBM Model M** | Buckling Spring (70g) | PBT | [zevv/bucklespring](https://github.com/zevv/bucklespring) | GPL-2.0 |
-| **Cherry MX Blue** | Clicky | PBT | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-| **MX Blue (ABS)** | Clicky | ABS | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-| **Cherry MX Brown** | Tactile | PBT | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-| **Cherry MX Black** | Heavy Linear | PBT | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-| **Cherry MX Red** | Light Linear | ABS | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-| **Topre Hybrid** | Electro-Capacitive | PBT | [hainguyents13/mechvibes](https://github.com/hainguyents13/mechvibes) | MIT |
-
-See [Resources/Sounds/LICENSES.md](Resources/Sounds/LICENSES.md) for full attribution and license texts.
-
-## Importing Custom Mechvibes Soundpacks
-
-Click **+ Import Pack** in the **Switches** tab and select any Mechvibes v1/v2 or Clackety folder or `.zip` archive (WAV, MP3, M4A, FLAC, and AIFF work natively on macOS via `afconvert`; OGG/Opus uses `ffmpeg` when installed).
-
-- **macOS CLI:** `/Applications/Clackety.app/Contents/MacOS/Clackety --import-pack ~/Downloads/my-pack.zip` (stored in `~/Library/Application Support/Clackety/Soundpacks/`).
-- **Linux CLI:** `clackety import ~/Downloads/my-pack.zip` (stored in `~/.local/share/clackety/soundpacks/`).
-
-Right-click any imported card to remove it.
-
-## macOS Build & Install
+<details>
+<summary><strong>Build from source on macOS</strong></summary>
 
 Requires macOS 15.0+, Xcode Command Line Tools, and Homebrew Qt6 (`brew install qtbase pkgconf`). The built `dist/Clackety.app` bundles Qt6 frameworks and requires no external Qt6 installation to run.
 
@@ -60,7 +109,7 @@ make run       # Build and launch dist/Clackety.app
 make test      # Run C11 core & engine tests
 ```
 
-### Persistent Input Monitoring Signature
+#### Persistent Input Monitoring Signature
 
 Create a trusted local self-signed code-signing certificate once so macOS preserves your **Input Monitoring** grant across rebuilds:
 
@@ -71,9 +120,13 @@ make install
 
 `scripts/build-app.sh` automatically signs with **Clackety Local Dev** once it exists in your login keychain (or pass `CODESIGN_IDENTITY="Apple Development: …" make app`).
 
-## Linux (CachyOS / Omarchy / Arch — ARM64 & `x86_64`)
+</details>
+
+<details>
+<summary><strong>Build from source on Linux (CachyOS / Omarchy / Arch) & CLI</strong></summary>
 
 Option 1 — Arch / CachyOS native package ([PKGBUILD](packaging/arch/PKGBUILD)):
+
 ```bash
 sudo pacman -S --needed base-devel pipewire pkgconf python qt6-base ffmpeg
 cd packaging/arch && makepkg -si
@@ -82,9 +135,12 @@ systemctl --user enable --now clackety.service
 ```
 
 Option 2 — Direct install script:
+
 ```bash
 ./scripts/install-linux.sh
 ```
+
+CLI commands:
 
 ```bash
 clackety-gui                       # open shared Qt6 GUI & KDE system tray
@@ -99,10 +155,8 @@ clackety test                      # play typing preview
 
 Optional Omarchy snippets live in [packaging/linux/hyprland.conf](packaging/linux/hyprland.conf) and [packaging/linux/waybar-module.jsonc](packaging/linux/waybar-module.jsonc).
 
-## Downloads
+</details>
 
-Prebuilt binaries for **macOS (arm64)** (`.dmg` and `.zip`, self-contained with Qt6 bundled), **Linux (`x86_64`)**, and **Linux (`arm64` / `aarch64`)** are published on [GitHub Releases](https://github.com/mturilin/clackety/releases) via [release.yml](.github/workflows/release.yml).
-
-## License
+## 📄 License
 
 Clackety's source code is licensed under the GNU General Public License, version 2.0 or (at your option) any later version (`GPL-2.0-or-later`; see [LICENSE](LICENSE)). Bundled third-party soundpack assets remain under their original licenses as documented in [Resources/Sounds/LICENSES.md](Resources/Sounds/LICENSES.md) (`GPL-2.0` for IBM Model M, `MIT` for Mechvibes). Qt6 is dynamically linked under the `LGPL-3.0`.
