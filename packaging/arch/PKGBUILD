@@ -1,11 +1,11 @@
 # Maintainer: Clackety Contributors
 pkgname=clackety
-pkgver=2.0.0
+pkgver=2.0.1
 pkgrel=1
 pkgdesc="Low-latency mechanical keyboard sound emulator (IBM Model M, Cherry MX, Topre, Mechvibes packs) with shared C11 core and Qt6 GUI"
 arch=('aarch64' 'x86_64')
 url="https://github.com/mturilin/clackety"
-license=('GPL-2.0-only' 'MIT')
+license=('GPL-2.0-or-later' 'GPL-2.0-only' 'MIT')
 depends=('pipewire' 'python')
 makedepends=('gcc' 'pkgconf' 'make' 'qt6-base')
 optdepends=(

@@ -196,7 +196,7 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setApplicationName("Clackety");
     app.setOrganizationName("Clackety");
-    app.setApplicationVersion("2.0.0");
+    app.setApplicationVersion("2.0.1");
     app.setQuitOnLastWindowClosed(false);
 
     if (!importPath.isEmpty()) {

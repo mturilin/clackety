@@ -105,4 +105,4 @@ Prebuilt binaries for **macOS (arm64)** (`.dmg` and `.zip`, self-contained with 
 
 ## License
 
-Clackety is licensed under the GNU General Public License v2.0 (see [LICENSE](LICENSE)). Third-party bundled soundpack licenses are documented in [Resources/Sounds/LICENSES.md](Resources/Sounds/LICENSES.md). Qt6 is dynamically linked under the LGPL-3.0.
+Clackety's source code is licensed under the GNU General Public License, version 2.0 or (at your option) any later version (`GPL-2.0-or-later`; see [LICENSE](LICENSE)). Bundled third-party soundpack assets remain under their original licenses as documented in [Resources/Sounds/LICENSES.md](Resources/Sounds/LICENSES.md) (`GPL-2.0` for IBM Model M, `MIT` for Mechvibes). Qt6 is dynamically linked under the `LGPL-3.0`.

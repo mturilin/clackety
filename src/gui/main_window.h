@@ -834,7 +834,9 @@ private:
                              .arg(status_.keyboardCount);
 #endif
         }
-        setLabelIfChanged(statusLabel_, statusText);
+        const QString elidedStatus = statusLabel_->fontMetrics().elidedText(statusText, Qt::ElideRight, 248);
+        setLabelIfChanged(statusLabel_, elidedStatus);
+        if (statusLabel_->toolTip() != statusText) statusLabel_->setToolTip(statusText);
         statusDot_->setColor(dotCol);
 
         // Banner state
