@@ -308,6 +308,9 @@ int main(int argc, char **argv) {
             target_frames = (uint32_t)strtoul(argv[++i], NULL, 10);
         } else if (strcmp(argv[i], "--list") == 0) {
             list_only = true;
+        } else if (strcmp(argv[i], "--version") == 0 || strcmp(argv[i], "-v") == 0) {
+            printf("clacketyd %s\n", CLACKETY_VERSION);
+            return 0;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             printf("usage: clacketyd [--pack <id>] [--volume <0-100>] [--buffer <frames>] [--list]\n");
             return 0;

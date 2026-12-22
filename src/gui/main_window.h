@@ -319,9 +319,19 @@ private:
 
         auto *titleBox = new QVBoxLayout();
         titleBox->setSpacing(1);
+        auto *nameRow = new QHBoxLayout();
+        nameRow->setContentsMargins(0, 0, 0, 0);
+        nameRow->setSpacing(6);
         auto *title = new QLabel("Clackety");
         title->setFont(uiFont(15, QFont::Bold));
         primaryLabels_.push_back(title);
+        auto *verLabel = new QLabel("v" + QCoreApplication::applicationVersion());
+        verLabel->setFont(uiFont(10, QFont::Medium, true));
+        verLabel->setContentsMargins(0, 0, 0, 1);
+        tertiaryLabels_.push_back(verLabel);
+        nameRow->addWidget(title);
+        nameRow->addWidget(verLabel, 0, Qt::AlignBottom);
+        nameRow->addStretch();
 
         auto *subRow = new QHBoxLayout();
         subRow->setContentsMargins(0, 0, 0, 0);
@@ -333,7 +343,7 @@ private:
         subRow->addWidget(statusDot_);
         subRow->addWidget(statusLabel_, 1);
 
-        titleBox->addWidget(title);
+        titleBox->addLayout(nameRow);
         titleBox->addLayout(subRow);
         header->addLayout(titleBox, 1);
 
@@ -947,8 +957,10 @@ private:
                 tray_->setIcon(makeTrayIcon(trayActive, trayWarn, true));
             }
             const QString tip = status_.connected
-                ? QString("Clackety · %1 (%2%)").arg(activePack_.name).arg(status_.volume)
-                : "Clackety (daemon stopped)";
+                ? QString("Clackety v%1 · %2 (%3%)")
+                      .arg(QCoreApplication::applicationVersion(), activePack_.name)
+                      .arg(status_.volume)
+                : QString("Clackety v%1 (daemon stopped)").arg(QCoreApplication::applicationVersion());
             if (tip != lastTrayTooltip_) {
                 lastTrayTooltip_ = tip;
                 tray_->setToolTip(tip);

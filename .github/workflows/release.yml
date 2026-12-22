@@ -94,7 +94,12 @@ jobs:
           python3 -m py_compile bin/clackety-import.py
 
       - name: Build daemon and Qt6 GUI
-        run: make WITH_GUI=1 all
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            make WITH_GUI=1 VERSION="${GITHUB_REF_NAME#v}" all
+          else
+            make WITH_GUI=1 all
+          fi
 
       - name: Run core tests
         run: |

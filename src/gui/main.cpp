@@ -190,7 +190,10 @@ int main(int argc, char **argv) {
     QString snapshotPack;
 
     for (int i = 1; i < argc; i++) {
-        if (std::strcmp(argv[i], "--tray") == 0) {
+        if (std::strcmp(argv[i], "--version") == 0 || std::strcmp(argv[i], "-v") == 0) {
+            std::printf("Clackety %s\n", CLACKETY_VERSION);
+            return 0;
+        } else if (std::strcmp(argv[i], "--tray") == 0) {
             startInTray = true;
         } else if (std::strcmp(argv[i], "--import-pack") == 0 && i + 1 < argc) {
             importPath = QString::fromLocal8Bit(argv[++i]);
@@ -206,7 +209,7 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setApplicationName("Clackety");
     app.setOrganizationName("Clackety");
-    app.setApplicationVersion("2.0.1");
+    app.setApplicationVersion(QStringLiteral(CLACKETY_VERSION));
     app.setQuitOnLastWindowClosed(false);
 
     if (!importPath.isEmpty()) {

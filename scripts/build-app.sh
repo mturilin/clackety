@@ -57,30 +57,32 @@ fi
 
 QT_CFLAGS="$(pkg-config --cflags Qt6Widgets)"
 QT_LIBS="$(pkg-config --libs Qt6Widgets)"
+APP_VERSION="$(plutil -extract CFBundleShortVersionString raw "$ROOT_DIR/Resources/Info.plist" 2>/dev/null || echo "2.0.2")"
+VER_FLAG="-DCLACKETY_VERSION=\"${APP_VERSION}\""
 COMMON_WARN="-Wall -Wextra"
 MAC_FLAGS="-mmacosx-version-min=${MIN_MACOS}"
 
-echo "Compiling ${APP_NAME} (${CONFIG}, Qt $(pkg-config --modversion Qt6Widgets))..."
+echo "Compiling ${APP_NAME} ${APP_VERSION} (${CONFIG}, Qt $(pkg-config --modversion Qt6Widgets))..."
 rm -rf "$OBJ_DIR"
 mkdir -p "$OBJ_DIR"
 
 compile_c() {
     local src="$1"
     local out="$OBJ_DIR/$(basename "$src" .c).o"
-    /usr/bin/cc -std=c11 $OPT_FLAGS $COMMON_WARN -Werror $MAC_FLAGS -pthread -Isrc -c "$src" -o "$out"
+    /usr/bin/cc -std=c11 $OPT_FLAGS $COMMON_WARN -Werror $MAC_FLAGS -pthread "$VER_FLAG" -Isrc -c "$src" -o "$out"
 }
 
 compile_m() {
     local src="$1"
     local out="$OBJ_DIR/$(basename "$src" .m).o"
-    /usr/bin/cc -x objective-c -fobjc-arc -fobjc-weak $OPT_FLAGS $COMMON_WARN -Werror $MAC_FLAGS -pthread -Isrc -c "$src" -o "$out"
+    /usr/bin/cc -x objective-c -fobjc-arc -fobjc-weak $OPT_FLAGS $COMMON_WARN -Werror $MAC_FLAGS -pthread "$VER_FLAG" -Isrc -c "$src" -o "$out"
 }
 
 compile_cpp() {
     local src="$1"
     local out="$OBJ_DIR/$(basename "$src" .cpp).o"
     # shellcheck disable=SC2086
-    /usr/bin/c++ -std=c++17 -fPIC $OPT_FLAGS $COMMON_WARN $MAC_FLAGS -pthread -Isrc $QT_CFLAGS -c "$src" -o "$out"
+    /usr/bin/c++ -std=c++17 -fPIC $OPT_FLAGS $COMMON_WARN $MAC_FLAGS -pthread "$VER_FLAG" -Isrc $QT_CFLAGS -c "$src" -o "$out"
 }
 
 compile_c src/core/key_map.c

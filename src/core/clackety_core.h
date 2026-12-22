@@ -9,6 +9,10 @@
 extern "C" {
 #endif
 
+#ifndef CLACKETY_VERSION
+#define CLACKETY_VERSION "2.0.2"
+#endif
+
 #define CLACKETY_MAX_KEYCODES   256
 #define CLACKETY_MAX_VOICES     64
 #define CLACKETY_QUEUE_CAPACITY 256
