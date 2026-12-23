@@ -1,10 +1,12 @@
 #include "../engine/engine.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <math.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -265,6 +267,18 @@ static void handle_ipc_client(clackety_engine_t *e, int cfd) {
     } else if (strcmp(req, "reset") == 0) {
         clackety_engine_reset_tuning(e);
         append_status_json(e, &resp);
+    } else if (strncmp(req, "trigger ", 8) == 0) {
+        unsigned int code = 0;
+        char phase_str[16] = {0};
+        if (sscanf(req + 8, "%u %15s", &code, phase_str) == 2 &&
+            code <= UINT16_MAX &&
+            (strcmp(phase_str, "down") == 0 || strcmp(phase_str, "up") == 0)) {
+            clackety_phase_t ph = (strcmp(phase_str, "up") == 0) ? CLACKETY_PHASE_UP : CLACKETY_PHASE_DOWN;
+            bool played = clackety_engine_trigger_key(e, (uint16_t)code, ph);
+            sb_printf(&resp, "{\"ok\":true,\"played\":%s}\n", played ? "true" : "false");
+        } else {
+            sb_puts(&resp, "{\"error\":\"usage: trigger <evdev-code> <down|up>\"}\n");
+        }
     } else if (strncmp(req, "key ", 4) == 0) {
         unsigned int code = 0;
         char phase_str[16] = {0};
@@ -293,6 +307,57 @@ static void resolve_socket_path(char *out, size_t cap) {
     else snprintf(out, cap, "/tmp/clackety-%u.sock", (unsigned)getuid());
 }
 
+static int send_trigger_ipc(const char *code_str, const char *phase_str) {
+    if (!code_str || !isdigit((unsigned char)code_str[0]) || !phase_str ||
+        (strcmp(phase_str, "down") != 0 && strcmp(phase_str, "up") != 0)) {
+        fprintf(stderr, "usage: clacketyd --trigger <evdev-code> <down|up>\n");
+        return 2;
+    }
+
+    char *end = NULL;
+    errno = 0;
+    unsigned long code = strtoul(code_str, &end, 10);
+    if (errno != 0 || end == code_str || *end != '\0' || code > UINT16_MAX) {
+        fprintf(stderr, "usage: clacketyd --trigger <evdev-code> <down|up>\n");
+        return 2;
+    }
+
+    char sock_path[sizeof(((struct sockaddr_un *)0)->sun_path)];
+    resolve_socket_path(sock_path, sizeof(sock_path));
+    if (strlen(sock_path) >= sizeof(((struct sockaddr_un *)0)->sun_path)) return 1;
+
+    signal(SIGPIPE, SIG_IGN);
+
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return 1;
+
+    struct timeval tv = { .tv_sec = 0, .tv_usec = 250000 };
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+    struct sockaddr_un addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sun_family = AF_UNIX;
+    memcpy(addr.sun_path, sock_path, strlen(sock_path) + 1);
+
+    if (connect(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0) {
+        fprintf(stderr, "clacketyd: could not connect to %s: %s\n", sock_path, strerror(errno));
+        close(fd);
+        return 1;
+    }
+
+    char msg[64];
+    int mlen = snprintf(msg, sizeof(msg), "trigger %lu %s\n", code, phase_str);
+    if (mlen > 0) write_all(fd, msg, (size_t)mlen);
+
+    char reply[128];
+    ssize_t n = read(fd, reply, sizeof(reply) - 1);
+    close(fd);
+    if (n <= 0) return 1;
+    reply[n] = '\0';
+    return strstr(reply, "\"ok\":true") ? 0 : 1;
+}
+
 int main(int argc, char **argv) {
     const char *pack_arg = NULL;
     double vol_arg = -1.0;
@@ -300,7 +365,13 @@ int main(int argc, char **argv) {
     bool list_only = false;
 
     for (int i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc) {
+        if (strcmp(argv[i], "--trigger") == 0) {
+            if (i + 2 >= argc) {
+                fprintf(stderr, "usage: clacketyd --trigger <evdev-code> <down|up>\n");
+                return 2;
+            }
+            return send_trigger_ipc(argv[i + 1], argv[i + 2]);
+        } else if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc) {
             pack_arg = argv[++i];
         } else if (strcmp(argv[i], "--volume") == 0 && i + 1 < argc) {
             vol_arg = strtod(argv[++i], NULL) / 100.0;
@@ -312,7 +383,7 @@ int main(int argc, char **argv) {
             printf("clacketyd %s\n", CLACKETY_VERSION);
             return 0;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
-            printf("usage: clacketyd [--pack <id>] [--volume <0-100>] [--buffer <frames>] [--list]\n");
+            printf("usage: clacketyd [--pack <id>] [--volume <0-100>] [--buffer <frames>] [--list] [--trigger <evdev-code> <down|up>]\n");
             return 0;
         }
     }

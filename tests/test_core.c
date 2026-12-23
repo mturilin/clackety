@@ -228,6 +228,31 @@ static void test_engine_lifecycle(const char *sounds_dir) {
     assert(fabs(st.settings.pitch_shift) < 0.001);
     assert(fabs(st.settings.variation - 0.25) < 0.001);
 
+    /* trigger_key respects mute, play_modifiers, play_key_up, and counters */
+    uint64_t clacks_before = st.session_clacks;
+    assert(clackety_engine_trigger_key(e, 97, CLACKETY_PHASE_DOWN) == false); /* still muted */
+    clackety_engine_get_status(e, &st);
+    assert(st.session_clacks == clacks_before);
+
+    clackety_engine_set_enabled(e, true, false);
+    clackety_engine_set_play_modifiers(e, false);
+    assert(clackety_engine_trigger_key(e, 97, CLACKETY_PHASE_DOWN) == false);
+    assert(clackety_engine_trigger_key(e, 30, CLACKETY_PHASE_DOWN) == true);
+    clackety_engine_get_status(e, &st);
+    assert(st.session_clacks == clacks_before + 1);
+
+    clackety_engine_set_play_modifiers(e, true);
+    assert(clackety_engine_trigger_key(e, 97, CLACKETY_PHASE_DOWN) == true);
+    clackety_engine_get_status(e, &st);
+    assert(st.session_clacks == clacks_before + 2);
+
+    clackety_engine_set_play_keyup(e, false);
+    assert(clackety_engine_trigger_key(e, 97, CLACKETY_PHASE_UP) == false);
+    clackety_engine_set_play_keyup(e, true);
+    assert(clackety_engine_trigger_key(e, 97, CLACKETY_PHASE_UP) == true);
+    clackety_engine_get_status(e, &st);
+    assert(st.session_clacks == clacks_before + 2);
+
     assert(clackety_engine_remove_custom_pack(e, "ibm-model-m") == false);
 
     clackety_engine_destroy(e);

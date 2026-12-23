@@ -163,6 +163,17 @@ for p in json.loads(sys.argv[1]):
         pkill -RTMIN+9 waybar 2>/dev/null || true
         ;;
 
+    trigger)
+        [[ $# -eq 2 ]] || { echo "usage: clackety trigger <evdev-code> <down|up>" >&2; exit 2; }
+        bin_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+        if [[ -x "$bin_dir/clacketyd" ]]; then
+            exec "$bin_dir/clacketyd" --trigger "$1" "$2"
+        elif command -v clacketyd >/dev/null 2>&1; then
+            exec clacketyd --trigger "$1" "$2"
+        fi
+        send_cmd "trigger $1 $2" >/dev/null
+        ;;
+
     import)
         [[ $# -ge 1 ]] || { echo "usage: clackety import <mechvibes.zip|folder>" >&2; exit 2; }
         importer="$(find_importer)" || { echo "error: clackety-import.py not found" >&2; exit 1; }
@@ -199,9 +210,10 @@ Usage:
   clackety keyup-volume <0-150> Adjust key-up loudness (%)
   clackety keyup <on|off>       Toggle key-up sounds
   clackety modifiers <on|off>   Toggle modifier key sounds
-  clackety import <zip|dir>     Import a Mechvibes v1/v2 soundpack
-  clackety test                 Play a typing burst preview
-  clackety waybar               Emit Waybar JSON module output
+  clackety import <zip|dir>         Import a Mechvibes v1/v2 soundpack
+  clackety trigger <code> <down|up> Trigger a keystroke respecting mute/settings
+  clackety test                     Play a typing burst preview
+  clackety waybar                   Emit Waybar JSON module output
 EOF
         ;;
 

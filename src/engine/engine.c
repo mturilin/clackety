@@ -264,9 +264,8 @@ static void set_fg_key(clackety_engine_t *e, uint16_t code, bool down) {
     else atomic_fetch_and_explicit(&e->fg_pressed[code >> 6], ~bit, memory_order_relaxed);
 }
 
-static void on_platform_key(uint16_t evdev_code, clackety_phase_t phase,
-                            bool is_secure, double delay_sec, void *userdata) {
-    clackety_engine_t *e = (clackety_engine_t *)userdata;
+static bool trigger_key_common(clackety_engine_t *e, uint16_t evdev_code, clackety_phase_t phase,
+                               bool is_secure, double delay_sec) {
     pthread_mutex_lock(&e->mu);
     clackety_settings_t s = e->settings;
     const clackety_pack_t *pack = e->active_pack;
@@ -289,6 +288,17 @@ static void on_platform_key(uint16_t evdev_code, clackety_phase_t phase,
         atomic_fetch_add_explicit(&e->session_clacks, 1, memory_order_relaxed);
         atomic_fetch_add_explicit(&e->activity_seq, 1, memory_order_relaxed);
     }
+    return played;
+}
+
+static void on_platform_key(uint16_t evdev_code, clackety_phase_t phase,
+                            bool is_secure, double delay_sec, void *userdata) {
+    (void)trigger_key_common((clackety_engine_t *)userdata, evdev_code, phase, is_secure, delay_sec);
+}
+
+bool clackety_engine_trigger_key(clackety_engine_t *e, uint16_t evdev_code, clackety_phase_t phase) {
+    if (!e) return false;
+    return trigger_key_common(e, evdev_code, phase, clackety_platform_is_secure_input(), 0.0);
 }
 
 static void on_platform_hotkey(void *userdata) {

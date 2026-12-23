@@ -64,6 +64,10 @@ void clackety_engine_preview_key(clackety_engine_t *e, uint16_t evdev_code,
                                  clackety_phase_t phase, double delay_seconds, float velocity);
 void clackety_engine_play_demo(clackety_engine_t *e);
 
+/* Triggers a keystroke using normal playback rules (respects mute, modifiers, key-up).
+ * Returns true if audio was queued. */
+bool clackety_engine_trigger_key(clackety_engine_t *e, uint16_t evdev_code, clackety_phase_t phase);
+
 /* Inject a keystroke from the focused GUI window when global capture isn't active yet. */
 void clackety_engine_inject_local_key(clackety_engine_t *e, uint16_t evdev_code, clackety_phase_t phase);
 
