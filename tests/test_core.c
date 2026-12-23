@@ -255,11 +255,92 @@ static void test_engine_lifecycle(const char *sounds_dir) {
 
     assert(clackety_engine_remove_custom_pack(e, "ibm-model-m") == false);
 
+    /* suppress() blocks global input without flipping is_enabled or writing config */
+    clackety_engine_get_status(e, &st);
+    assert(st.settings.is_enabled == true);
+    clacks_before = st.session_clacks;
+
+    clackety_engine_suppress(e, 200);
+    assert(clackety_engine_is_suppressed(e) == true);
+    clackety_engine_inject_local_key(e, 30, CLACKETY_PHASE_DOWN);
+    clackety_engine_get_status(e, &st);
+    assert(st.settings.is_enabled == true);
+    assert(st.session_clacks == clacks_before);
+
+    clackety_engine_suppress(e, 0);
+    assert(clackety_engine_is_suppressed(e) == false);
+    clackety_engine_inject_local_key(e, 30, CLACKETY_PHASE_DOWN);
+    clackety_engine_get_status(e, &st);
+    assert(st.session_clacks == clacks_before + 1);
+
+    clackety_engine_suppress(e, 60);
+    assert(clackety_engine_is_suppressed(e) == true);
+    usleep(90000);
+    assert(clackety_engine_is_suppressed(e) == false);
+    clackety_engine_inject_local_key(e, 30, CLACKETY_PHASE_DOWN);
+    clackety_engine_get_status(e, &st);
+    assert(st.session_clacks == clacks_before + 2);
+
     clackety_engine_destroy(e);
+
+    /* Config without ignoredKeys should not emit the key */
+    {
+        FILE *cf = fopen(cfg_path, "rb");
+        assert(cf != NULL);
+        char cbuf[2048];
+        size_t n = fread(cbuf, 1, sizeof(cbuf) - 1, cf);
+        fclose(cf);
+        cbuf[n] = '\0';
+        assert(strstr(cbuf, "ignoredKeys") == NULL);
+    }
+
+    /* ignoredKeys parses 0..255, suppresses global input only, and round-trips on save */
+    {
+        FILE *cf = fopen(cfg_path, "wb");
+        assert(cf != NULL);
+        fputs("{\n"
+              "  \"isEnabled\": true,\n"
+              "  \"packID\": \"ibm-model-m\",\n"
+              "  \"playModifiers\": true,\n"
+              "  \"ignoredKeys\": [97, 100, -1, 300]\n"
+              "}\n", cf);
+        fclose(cf);
+    }
+    e = clackety_engine_create(&opts);
+    assert(e != NULL);
+    clackety_engine_get_status(e, &st);
+    assert((st.settings.ignored_keys[97 >> 6] & (1ULL << (97 & 63))) != 0);
+    assert((st.settings.ignored_keys[100 >> 6] & (1ULL << (100 & 63))) != 0);
+    clacks_before = st.session_clacks;
+
+    /* Global input ignores 97 but plays 30 */
+    clackety_engine_inject_local_key(e, 97, CLACKETY_PHASE_DOWN);
+    clackety_engine_inject_local_key(e, 30, CLACKETY_PHASE_DOWN);
+    clackety_engine_get_status(e, &st);
+    assert(st.session_clacks == clacks_before + 1);
+
+    /* Explicit IPC trigger still plays ignored key 97 */
+    assert(clackety_engine_trigger_key(e, 97, CLACKETY_PHASE_DOWN) == true);
+    clackety_engine_get_status(e, &st);
+    assert(st.session_clacks == clacks_before + 2);
+
+    /* Save preserves ignoredKeys */
+    clackety_engine_set_volume(e, 0.70);
+    clackety_engine_destroy(e);
+    {
+        FILE *cf = fopen(cfg_path, "rb");
+        assert(cf != NULL);
+        char cbuf[2048];
+        size_t n = fread(cbuf, 1, sizeof(cbuf) - 1, cf);
+        fclose(cf);
+        cbuf[n] = '\0';
+        assert(strstr(cbuf, "\"ignoredKeys\": [97, 100]") != NULL);
+    }
+
     unlink(cfg_path);
     rmdir(custom_dir);
     rmdir(tmpdir);
-    printf("  [ok] engine lifecycle, config persistence & foreground key tracking\n");
+    printf("  [ok] engine lifecycle, suppress, ignoredKeys & foreground key tracking\n");
 }
 
 int main(int argc, char **argv) {

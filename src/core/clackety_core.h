@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #ifndef CLACKETY_VERSION
-#define CLACKETY_VERSION "2.0.5"
+#define CLACKETY_VERSION "2.0.6"
 #endif
 
 #define CLACKETY_MAX_KEYCODES   256
@@ -104,6 +104,7 @@ typedef struct {
     bool play_modifiers;
     bool mute_in_secure_input;
     bool global_shortcut_enabled;
+    uint64_t ignored_keys[4]; /* 256-bit bitmap of evdev codes ignored from global input */
 } clackety_settings_t;
 
 typedef struct {

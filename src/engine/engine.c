@@ -35,15 +35,30 @@ struct clackety_engine {
     double preview_until_sec;
 
     _Atomic bool window_active;
+    _Atomic uint64_t suppress_until_ns;
     _Atomic uint64_t session_clacks;
     _Atomic uint64_t activity_seq;
     _Atomic uint64_t fg_pressed[4]; /* 256-bit bitmap for foreground keycap feedback */
 };
 
-static double mono_seconds(void) {
+static uint64_t mono_ns(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+}
+
+static double mono_seconds(void) {
+    return (double)mono_ns() * 1e-9;
+}
+
+static bool is_key_ignored(const clackety_settings_t *s, uint16_t code) {
+    if (code >= 256) return false;
+    return (s->ignored_keys[code >> 6] & (1ULL << (code & 63u))) != 0;
+}
+
+static bool has_ignored_keys(const clackety_settings_t *s) {
+    return (s->ignored_keys[0] | s->ignored_keys[1] |
+            s->ignored_keys[2] | s->ignored_keys[3]) != 0;
 }
 
 static void mkdir_p(const char *path) {
@@ -109,8 +124,7 @@ static void save_config_locked(const clackety_engine_t *e) {
             "  \"playKeyUp\": %s,\n"
             "  \"playModifiers\": %s,\n"
             "  \"muteInSecureInput\": %s,\n"
-            "  \"globalShortcutEnabled\": %s\n"
-            "}\n",
+            "  \"globalShortcutEnabled\": %s",
             s->is_enabled ? "true" : "false",
             s->pack_id,
             s->volume,
@@ -122,6 +136,19 @@ static void save_config_locked(const clackety_engine_t *e) {
             s->play_modifiers ? "true" : "false",
             s->mute_in_secure_input ? "true" : "false",
             s->global_shortcut_enabled ? "true" : "false");
+    if (has_ignored_keys(s)) {
+        fprintf(f, ",\n  \"ignoredKeys\": [");
+        bool first = true;
+        for (int code = 0; code < 256; code++) {
+            if (is_key_ignored(s, (uint16_t)code)) {
+                fprintf(f, "%s%d", first ? "" : ", ", code);
+                first = false;
+            }
+        }
+        fprintf(f, "]\n}\n");
+    } else {
+        fprintf(f, "\n}\n");
+    }
     fclose(f);
     rename(tmp, e->config_path);
 }
@@ -146,6 +173,29 @@ static double parse_num_field(const char *buf, const char *key, double fallback)
     char *end = NULL;
     double v = strtod(p + 1, &end);
     return end > p + 1 ? v : fallback;
+}
+
+static void parse_ignored_keys_field(const char *buf, uint64_t out[4]) {
+    memset(out, 0, 4 * sizeof(uint64_t));
+    const char *p = strstr(buf, "\"ignoredKeys\"");
+    if (!p) return;
+    p = strchr(p, ':');
+    if (!p) return;
+    p++;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    if (*p != '[') return;
+    p++;
+    while (*p) {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' || *p == ',') p++;
+        if (*p == ']') break;
+        char *end = NULL;
+        long v = strtol(p, &end, 10);
+        if (end == p) break;
+        if (v >= 0 && v < 256) {
+            out[v >> 6] |= 1ULL << (v & 63);
+        }
+        p = end;
+    }
 }
 
 static void load_config(clackety_engine_t *e) {
@@ -181,6 +231,7 @@ static void load_config(clackety_engine_t *e) {
             e->settings.pack_id[q - p] = '\0';
         }
     }
+    parse_ignored_keys_field(buf, e->settings.ignored_keys);
     clackety_settings_clamp(&e->settings);
 }
 
@@ -265,14 +316,21 @@ static void set_fg_key(clackety_engine_t *e, uint16_t code, bool down) {
 }
 
 static bool trigger_key_common(clackety_engine_t *e, uint16_t evdev_code, clackety_phase_t phase,
-                               bool is_secure, double delay_sec) {
+                               bool is_secure, double delay_sec, bool from_input) {
     pthread_mutex_lock(&e->mu);
     clackety_settings_t s = e->settings;
     const clackety_pack_t *pack = e->active_pack;
     pthread_mutex_unlock(&e->mu);
 
+    bool suppressed = false;
+    if (from_input) {
+        uint64_t until_ns = atomic_load_explicit(&e->suppress_until_ns, memory_order_relaxed);
+        if (until_ns > 0 && mono_ns() < until_ns) suppressed = true;
+        if (is_key_ignored(&s, evdev_code)) suppressed = true;
+    }
+
     bool played = false;
-    if (s.is_enabled && pack && s.volume > 0.0001) {
+    if (!suppressed && s.is_enabled && pack && s.volume > 0.0001) {
         bool blocked_secure = is_secure && s.mute_in_secure_input;
         bool skip_up = (phase == CLACKETY_PHASE_UP) && (!s.play_key_up || s.key_up_volume <= 0.0001);
         bool skip_mod = (!s.play_modifiers) && clackety_evdev_is_modifier(evdev_code);
@@ -293,12 +351,29 @@ static bool trigger_key_common(clackety_engine_t *e, uint16_t evdev_code, clacke
 
 static void on_platform_key(uint16_t evdev_code, clackety_phase_t phase,
                             bool is_secure, double delay_sec, void *userdata) {
-    (void)trigger_key_common((clackety_engine_t *)userdata, evdev_code, phase, is_secure, delay_sec);
+    (void)trigger_key_common((clackety_engine_t *)userdata, evdev_code, phase, is_secure, delay_sec, true);
 }
 
 bool clackety_engine_trigger_key(clackety_engine_t *e, uint16_t evdev_code, clackety_phase_t phase) {
     if (!e) return false;
-    return trigger_key_common(e, evdev_code, phase, clackety_platform_is_secure_input(), 0.0);
+    return trigger_key_common(e, evdev_code, phase, clackety_platform_is_secure_input(), 0.0, false);
+}
+
+void clackety_engine_suppress(clackety_engine_t *e, uint32_t duration_ms) {
+    if (!e) return;
+    if (duration_ms == 0) {
+        atomic_store_explicit(&e->suppress_until_ns, 0, memory_order_relaxed);
+        return;
+    }
+    if (duration_ms > 10000) duration_ms = 10000;
+    uint64_t until = mono_ns() + (uint64_t)duration_ms * 1000000ULL;
+    atomic_store_explicit(&e->suppress_until_ns, until, memory_order_relaxed);
+}
+
+bool clackety_engine_is_suppressed(clackety_engine_t *e) {
+    if (!e) return false;
+    uint64_t until = atomic_load_explicit(&e->suppress_until_ns, memory_order_relaxed);
+    return until > 0 && mono_ns() < until;
 }
 
 static void on_platform_hotkey(void *userdata) {

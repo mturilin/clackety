@@ -55,9 +55,9 @@ d = json.loads(sys.argv[1])
 state = "Active" if d["enabled"] else "Muted"
 if d.get("permissionDenied"): state = "Permission needed (add user to input group)"
 print(f"Clackety: {state}")
-print(f"  Pack:      {d[\"packName\"]} ({d[\"packID\"]})")
-print(f"  Volume:    {d[\"volume\"]}%  Pitch: {d[\"pitch\"]:+d}%  Variation: {d[\"variation\"]}%  Stereo: {d[\"stereo\"]}%  Key-up: {d[\"keyUpVolume\"]}%")
-print(f"  Backend:   {d[\"backend\"]}  Keyboards: {d[\"keyboards\"]}")
+print("  Pack:      {packName} ({packID})".format(**d))
+print("  Volume:    {volume}%  Pitch: {pitch:+d}%  Variation: {variation}%  Stereo: {stereo}%  Key-up: {keyUpVolume}%".format(**d))
+print("  Backend:   {backend}  Keyboards: {keyboards}".format(**d))
 ' "$raw"
         fi
         ;;
@@ -74,11 +74,11 @@ d = json.loads(sys.argv[1])
 if d.get("permissionDenied"):
     out = {"text": "󰌌 !", "tooltip": "Clackety: add user to input group (sudo usermod -aG input $USER)", "class": "warning"}
 elif not d["enabled"]:
-    out = {"text": "󰌐", "tooltip": f"Clackety (Muted) · {d[\"packName\"]}", "class": "muted"}
+    out = {"text": "󰌐", "tooltip": "Clackety (Muted) · {packName}".format(**d), "class": "muted"}
 else:
     out = {
-        "text": f"󰌌 {d[\"shortName\"]}",
-        "tooltip": f"Clackety · {d[\"packName\"]} ({d[\"volume\"]}%)\nLeft-click: switch pack · Right-click: mute · Scroll: volume",
+        "text": "󰌌 {shortName}".format(**d),
+        "tooltip": "Clackety · {packName} ({volume}%)\nLeft-click: switch pack · Right-click: mute · Scroll: volume".format(**d),
         "class": "active"
     }
 print(json.dumps(out))
@@ -97,8 +97,8 @@ print(f"__toggle__\t{toggle}")
 print("__test__\tPlay Sound Test")
 for p in packs:
     mark = "● " if p["active"] else "  "
-    sub = f" — {p[\"subtitle\"]}" if p.get("subtitle") else ""
-    print(f"{p[\"id\"]}\t{mark}{p[\"name\"]}{sub}")
+    sub = " — {subtitle}".format(**p) if p.get("subtitle") else ""
+    print("{id}\t{mark}{name}{sub}".format(mark=mark, sub=sub, **p))
 ' "$packs_json" "$status_json")"
 
         labels="$(printf '%s\n' "$lines" | cut -f2-)"
@@ -136,7 +136,7 @@ import json, sys
 for p in json.loads(sys.argv[1]):
     mark = "*" if p["active"] else " "
     tag = " [imported]" if p["custom"] else ""
-    print(f"{mark} {p[\"id\"]:38s} {p[\"name\"]}{tag}")
+    print("{mark} {id:38s} {name}{tag}".format(mark=mark, tag=tag, **p))
 ' "$raw"
         ;;
 
@@ -172,6 +172,17 @@ for p in json.loads(sys.argv[1]):
             exec clacketyd --trigger "$1" "$2"
         fi
         send_cmd "trigger $1 $2" >/dev/null
+        ;;
+
+    suppress)
+        [[ $# -eq 1 ]] || { echo "usage: clackety suppress <0-10000>" >&2; exit 2; }
+        bin_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+        if [[ -x "$bin_dir/clacketyd" ]]; then
+            exec "$bin_dir/clacketyd" --suppress "$1"
+        elif command -v clacketyd >/dev/null 2>&1; then
+            exec clacketyd --suppress "$1"
+        fi
+        send_cmd "suppress $1" >/dev/null
         ;;
 
     import)
@@ -212,6 +223,7 @@ Usage:
   clackety modifiers <on|off>   Toggle modifier key sounds
   clackety import <zip|dir>         Import a Mechvibes v1/v2 soundpack
   clackety trigger <code> <down|up> Trigger a keystroke respecting mute/settings
+  clackety suppress <0-10000>       Temporarily suppress global input (ms)
   clackety test                     Play a typing burst preview
   clackety waybar                   Emit Waybar JSON module output
 EOF

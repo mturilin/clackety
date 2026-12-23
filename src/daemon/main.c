@@ -267,6 +267,17 @@ static void handle_ipc_client(clackety_engine_t *e, int cfd) {
     } else if (strcmp(req, "reset") == 0) {
         clackety_engine_reset_tuning(e);
         append_status_json(e, &resp);
+    } else if (strncmp(req, "suppress ", 9) == 0) {
+        const char *arg = req + 9;
+        char *end = NULL;
+        errno = 0;
+        unsigned long ms = isdigit((unsigned char)arg[0]) ? strtoul(arg, &end, 10) : 0;
+        if (isdigit((unsigned char)arg[0]) && errno == 0 && end > arg && *end == '\0' && ms <= 10000) {
+            clackety_engine_suppress(e, (uint32_t)ms);
+            sb_printf(&resp, "{\"ok\":true,\"ms\":%lu}\n", ms);
+        } else {
+            sb_puts(&resp, "{\"error\":\"usage: suppress <0-10000>\"}\n");
+        }
     } else if (strncmp(req, "trigger ", 8) == 0) {
         unsigned int code = 0;
         char phase_str[16] = {0};
@@ -307,21 +318,7 @@ static void resolve_socket_path(char *out, size_t cap) {
     else snprintf(out, cap, "/tmp/clackety-%u.sock", (unsigned)getuid());
 }
 
-static int send_trigger_ipc(const char *code_str, const char *phase_str) {
-    if (!code_str || !isdigit((unsigned char)code_str[0]) || !phase_str ||
-        (strcmp(phase_str, "down") != 0 && strcmp(phase_str, "up") != 0)) {
-        fprintf(stderr, "usage: clacketyd --trigger <evdev-code> <down|up>\n");
-        return 2;
-    }
-
-    char *end = NULL;
-    errno = 0;
-    unsigned long code = strtoul(code_str, &end, 10);
-    if (errno != 0 || end == code_str || *end != '\0' || code > UINT16_MAX) {
-        fprintf(stderr, "usage: clacketyd --trigger <evdev-code> <down|up>\n");
-        return 2;
-    }
-
+static int send_ipc_cmd(const char *msg) {
     char sock_path[sizeof(((struct sockaddr_un *)0)->sun_path)];
     resolve_socket_path(sock_path, sizeof(sock_path));
     if (strlen(sock_path) >= sizeof(((struct sockaddr_un *)0)->sun_path)) return 1;
@@ -346,9 +343,7 @@ static int send_trigger_ipc(const char *code_str, const char *phase_str) {
         return 1;
     }
 
-    char msg[64];
-    int mlen = snprintf(msg, sizeof(msg), "trigger %lu %s\n", code, phase_str);
-    if (mlen > 0) write_all(fd, msg, (size_t)mlen);
+    write_all(fd, msg, strlen(msg));
 
     char reply[128];
     ssize_t n = read(fd, reply, sizeof(reply) - 1);
@@ -356,6 +351,45 @@ static int send_trigger_ipc(const char *code_str, const char *phase_str) {
     if (n <= 0) return 1;
     reply[n] = '\0';
     return strstr(reply, "\"ok\":true") ? 0 : 1;
+}
+
+static int send_trigger_ipc(const char *code_str, const char *phase_str) {
+    if (!code_str || !isdigit((unsigned char)code_str[0]) || !phase_str ||
+        (strcmp(phase_str, "down") != 0 && strcmp(phase_str, "up") != 0)) {
+        fprintf(stderr, "usage: clacketyd --trigger <evdev-code> <down|up>\n");
+        return 2;
+    }
+
+    char *end = NULL;
+    errno = 0;
+    unsigned long code = strtoul(code_str, &end, 10);
+    if (errno != 0 || end == code_str || *end != '\0' || code > UINT16_MAX) {
+        fprintf(stderr, "usage: clacketyd --trigger <evdev-code> <down|up>\n");
+        return 2;
+    }
+
+    char msg[64];
+    snprintf(msg, sizeof(msg), "trigger %lu %s\n", code, phase_str);
+    return send_ipc_cmd(msg);
+}
+
+static int send_suppress_ipc(const char *ms_str) {
+    if (!ms_str || !isdigit((unsigned char)ms_str[0])) {
+        fprintf(stderr, "usage: clacketyd --suppress <0-10000>\n");
+        return 2;
+    }
+
+    char *end = NULL;
+    errno = 0;
+    unsigned long ms = strtoul(ms_str, &end, 10);
+    if (errno != 0 || end == ms_str || *end != '\0' || ms > 10000) {
+        fprintf(stderr, "usage: clacketyd --suppress <0-10000>\n");
+        return 2;
+    }
+
+    char msg[64];
+    snprintf(msg, sizeof(msg), "suppress %lu\n", ms);
+    return send_ipc_cmd(msg);
 }
 
 int main(int argc, char **argv) {
@@ -371,6 +405,12 @@ int main(int argc, char **argv) {
                 return 2;
             }
             return send_trigger_ipc(argv[i + 1], argv[i + 2]);
+        } else if (strcmp(argv[i], "--suppress") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "usage: clacketyd --suppress <0-10000>\n");
+                return 2;
+            }
+            return send_suppress_ipc(argv[i + 1]);
         } else if (strcmp(argv[i], "--pack") == 0 && i + 1 < argc) {
             pack_arg = argv[++i];
         } else if (strcmp(argv[i], "--volume") == 0 && i + 1 < argc) {
@@ -383,7 +423,7 @@ int main(int argc, char **argv) {
             printf("clacketyd %s\n", CLACKETY_VERSION);
             return 0;
         } else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
-            printf("usage: clacketyd [--pack <id>] [--volume <0-100>] [--buffer <frames>] [--list] [--trigger <evdev-code> <down|up>]\n");
+            printf("usage: clacketyd [--pack <id>] [--volume <0-100>] [--buffer <frames>] [--list] [--trigger <evdev-code> <down|up>] [--suppress <0-10000>]\n");
             return 0;
         }
     }

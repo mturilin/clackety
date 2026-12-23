@@ -68,6 +68,11 @@ void clackety_engine_play_demo(clackety_engine_t *e);
  * Returns true if audio was queued. */
 bool clackety_engine_trigger_key(clackety_engine_t *e, uint16_t evdev_code, clackety_phase_t phase);
 
+/* Temporarily suppresses playback from global input for duration_ms (0..10000; 0 clears early).
+ * In-memory only: does not touch config.json, is_enabled, or play preview sounds. */
+void clackety_engine_suppress(clackety_engine_t *e, uint32_t duration_ms);
+bool clackety_engine_is_suppressed(clackety_engine_t *e);
+
 /* Inject a keystroke from the focused GUI window when global capture isn't active yet. */
 void clackety_engine_inject_local_key(clackety_engine_t *e, uint16_t evdev_code, clackety_phase_t phase);
 
