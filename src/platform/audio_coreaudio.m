@@ -322,6 +322,10 @@ clackety_audio_t *clackety_audio_start(clackety_mixer_t *mixer, uint32_t target_
     }
 }
 
+void clackety_audio_set_sink_callback(clackety_audio_t *handle, clackety_sink_cb_t cb, void *userdata) {
+    (void)handle; (void)cb; (void)userdata;
+}
+
 void clackety_audio_set_active(clackety_audio_t *handle, bool active) {
     if (!handle) return;
     ClacketyAudioState *a = (__bridge ClacketyAudioState *)handle;

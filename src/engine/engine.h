@@ -22,6 +22,12 @@ typedef struct {
     int keyboard_count;
     uint64_t session_clacks;
     uint64_t activity_seq;
+    char active_sink[128];
+    float sink_linear;
+    bool sink_muted;
+    bool sink_known;
+    double effective_target_volume;
+    float effective_gain;
 } clackety_status_t;
 
 typedef struct {
@@ -57,6 +63,11 @@ void clackety_engine_set_play_keyup(clackety_engine_t *e, bool on);
 void clackety_engine_set_play_modifiers(clackety_engine_t *e, bool on);
 void clackety_engine_set_mute_secure(clackety_engine_t *e, bool on);
 void clackety_engine_set_global_shortcut(clackety_engine_t *e, bool on);
+void clackety_engine_set_constant_volume(clackety_engine_t *e, bool on);
+bool clackety_engine_set_sink_target(clackety_engine_t *e, const char *sink_name, double volume);
+bool clackety_engine_clear_sink_target(clackety_engine_t *e, const char *sink_name);
+void clackety_engine_set_sink_state(clackety_engine_t *e, const char *sink_name,
+                                    float linear_volume, bool muted);
 void clackety_engine_reset_tuning(clackety_engine_t *e);
 
 /* Plays an immediate audition stroke (even while muted; temporarily wakes audio). */

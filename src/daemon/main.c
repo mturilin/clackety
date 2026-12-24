@@ -122,6 +122,9 @@ static void append_status_json(clackety_engine_t *e, sbuf_t *sb) {
     int var = (int)llround(st.settings.variation * 100.0);
     int stereo = (int)llround(st.settings.stereo_width * 100.0);
     int upvol = (int)llround(st.settings.key_up_volume * 100.0);
+    int eff_vol = (int)llround(st.effective_target_volume * 100.0);
+    int eff_gain = (int)llround((double)st.effective_gain * 100.0);
+    int sink_vol = st.sink_known ? (int)llround((double)st.sink_linear * 100.0) : -1;
 
     sb_printf(sb, "{\"enabled\":%s,\"packID\":", st.settings.is_enabled ? "true" : "false");
     sb_json_str(sb, st.settings.pack_id);
@@ -131,10 +134,24 @@ static void append_status_json(clackety_engine_t *e, sbuf_t *sb) {
     sb_json_str(sb, st.active_pack_short);
     sb_printf(sb,
               ",\"volume\":%d,\"pitch\":%d,\"variation\":%d,\"stereo\":%d,\"keyUpVolume\":%d,"
-              "\"playKeyUp\":%s,\"playModifiers\":%s,\"backend\":",
+              "\"playKeyUp\":%s,\"playModifiers\":%s,\"constantVolume\":%s,\"activeSink\":",
               vol, pitch, var, stereo, upvol,
               st.settings.play_key_up ? "true" : "false",
-              st.settings.play_modifiers ? "true" : "false");
+              st.settings.play_modifiers ? "true" : "false",
+              st.settings.constant_volume ? "true" : "false");
+    sb_json_str(sb, st.active_sink);
+    sb_printf(sb,
+              ",\"sinkVolume\":%d,\"sinkMuted\":%s,\"effectiveVolume\":%d,\"effectiveGain\":%d,\"sinkTargets\":{",
+              sink_vol,
+              st.sink_muted ? "true" : "false",
+              eff_vol,
+              eff_gain);
+    for (size_t i = 0; i < st.settings.sink_target_count; i++) {
+        if (i > 0) sb_puts(sb, ",");
+        sb_json_str(sb, st.settings.sink_targets[i].name);
+        sb_printf(sb, ":%d", (int)llround(st.settings.sink_targets[i].volume * 100.0));
+    }
+    sb_puts(sb, "},\"backend\":");
     sb_json_str(sb, st.backend_name);
     sb_printf(sb,
               ",\"keyboards\":%d,\"permissionDenied\":%s,\"sessionClacks\":%llu,\"activitySeq\":%llu,\"lastError\":",
@@ -238,11 +255,34 @@ static void handle_ipc_client(clackety_engine_t *e, int cfd) {
         const char *arg = req + 7;
         clackety_status_t st;
         clackety_engine_get_status(e, &st);
+        double base = st.settings.constant_volume ? st.effective_target_volume : st.settings.volume;
         double v = (arg[0] == '+' || arg[0] == '-')
-            ? st.settings.volume + strtod(arg, NULL) / 100.0
+            ? base + strtod(arg, NULL) / 100.0
             : strtod(arg, NULL) / 100.0;
         clackety_engine_set_volume(e, v);
         append_status_json(e, &resp);
+    } else if (strncmp(req, "constant-volume ", 16) == 0) {
+        clackety_engine_set_constant_volume(e, parse_bool_arg(req + 16));
+        append_status_json(e, &resp);
+    } else if (strncmp(req, "sink-volume ", 12) == 0) {
+        char sink_name[128] = {0};
+        char val_str[32] = {0};
+        if (sscanf(req + 12, "%127s %31s", sink_name, val_str) == 2) {
+            if (strcmp(val_str, "clear") == 0 || strcmp(val_str, "reset") == 0) {
+                (void)clackety_engine_clear_sink_target(e, sink_name);
+                append_status_json(e, &resp);
+            } else {
+                char *end = NULL;
+                double pct = strtod(val_str, &end);
+                if (end > val_str && *end == '\0' && clackety_engine_set_sink_target(e, sink_name, pct / 100.0)) {
+                    append_status_json(e, &resp);
+                } else {
+                    sb_puts(&resp, "{\"error\":\"usage: sink-volume <sink|default> <0-100|clear>\"}\n");
+                }
+            }
+        } else {
+            sb_puts(&resp, "{\"error\":\"usage: sink-volume <sink|default> <0-100|clear>\"}\n");
+        }
     } else if (strncmp(req, "pitch ", 6) == 0) {
         clackety_engine_set_pitch(e, strtod(req + 6, NULL) / 100.0);
         append_status_json(e, &resp);

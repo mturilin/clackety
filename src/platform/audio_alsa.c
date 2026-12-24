@@ -65,6 +65,10 @@ clackety_audio_t *clackety_audio_start(clackety_mixer_t *mixer, uint32_t target_
     return a;
 }
 
+void clackety_audio_set_sink_callback(clackety_audio_t *a, clackety_sink_cb_t cb, void *userdata) {
+    (void)a; (void)cb; (void)userdata;
+}
+
 void clackety_audio_set_active(clackety_audio_t *a, bool active) {
     if (a) atomic_store(&a->active, active);
 }

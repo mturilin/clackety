@@ -58,6 +58,14 @@ print(f"Clackety: {state}")
 print("  Pack:      {packName} ({packID})".format(**d))
 print("  Volume:    {volume}%  Pitch: {pitch:+d}%  Variation: {variation}%  Stereo: {stereo}%  Key-up: {keyUpVolume}%".format(**d))
 print("  Backend:   {backend}  Keyboards: {keyboards}".format(**d))
+if d.get("constantVolume"):
+    sink = d.get("activeSink") or "unknown"
+    sv = "{0}% lin".format(d["sinkVolume"]) if d.get("sinkVolume", -1) >= 0 else "unknown"
+    if d.get("sinkMuted"): sv = "muted"
+    print("  Const Vol: on  Sink: {0} ({1})  Target: {2}%  Gain: {3}%".format(sink, sv, d.get("effectiveVolume", d["volume"]), d.get("effectiveGain", 0)))
+    if d.get("sinkTargets"):
+        pairs = ", ".join("{0}={1}%".format(k, v) for k, v in d["sinkTargets"].items())
+        print("  Targets:   " + pairs)
 ' "$raw"
         fi
         ;;
@@ -157,9 +165,15 @@ for p in json.loads(sys.argv[1]):
         pkill -RTMIN+9 waybar 2>/dev/null || true
         ;;
 
-    volume|pitch|variation|stereo|keyup-volume|keyup|modifiers)
+    volume|pitch|variation|stereo|keyup-volume|keyup|modifiers|constant-volume)
         [[ $# -ge 1 ]] || { echo "usage: clackety $cmd <value>" >&2; exit 2; }
         send_cmd "$cmd $1" >/dev/null
+        pkill -RTMIN+9 waybar 2>/dev/null || true
+        ;;
+
+    sink-volume)
+        [[ $# -eq 2 ]] || { echo "usage: clackety sink-volume <sink|default> <0-100|clear>" >&2; exit 2; }
+        send_cmd "sink-volume $1 $2" >/dev/null
         pkill -RTMIN+9 waybar 2>/dev/null || true
         ;;
 
@@ -220,7 +234,9 @@ Usage:
   clackety stereo <0-100>       Adjust stereo width (%)
   clackety keyup-volume <0-150> Adjust key-up loudness (%)
   clackety keyup <on|off>       Toggle key-up sounds
-  clackety modifiers <on|off>   Toggle modifier key sounds
+  clackety modifiers <on|off>       Toggle modifier key sounds
+  clackety constant-volume <on|off> Keep loudness flat across sink volume changes
+  clackety sink-volume <sink|default> <0-100|clear> Set per-sink target volume
   clackety import <zip|dir>         Import a Mechvibes v1/v2 soundpack
   clackety trigger <code> <down|up> Trigger a keystroke respecting mute/settings
   clackety suppress <0-10000>       Temporarily suppress global input (ms)

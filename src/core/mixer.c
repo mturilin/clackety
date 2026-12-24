@@ -73,12 +73,29 @@ void clackety_settings_clamp(clackety_settings_t *s) {
     s->variation = clamp_d(s->variation, 0.0, 1.0);
     s->stereo_width = clamp_d(s->stereo_width, 0.0, 1.0);
     s->key_up_volume = clamp_d(s->key_up_volume, 0.0, 1.5);
+    if (s->sink_target_count > CLACKETY_MAX_SINK_TARGETS) {
+        s->sink_target_count = CLACKETY_MAX_SINK_TARGETS;
+    }
+    for (size_t i = 0; i < s->sink_target_count; i++) {
+        s->sink_targets[i].volume = clamp_d(s->sink_targets[i].volume, 0.0, 1.0);
+    }
+}
+
+float clackety_volume_to_linear(double volume_0_1) {
+    double v = clamp_d(volume_0_1, 0.0, 1.0);
+    if (v <= 0.0001) return 0.0f;
+    return (float)pow(v, 1.55);
 }
 
 float clackety_settings_linear_gain(const clackety_settings_t *s) {
-    double v = clamp_d(s->volume, 0.0, 1.0);
-    if (v <= 0.0001) return 0.0f;
-    return (float)pow(v, 1.55);
+    return clackety_volume_to_linear(s->volume);
+}
+
+float clackety_constant_volume_gain(float target_linear, float sink_linear, bool sink_muted) {
+    if (sink_muted || sink_linear <= 0.0001f || target_linear <= 0.0001f) return 0.0f;
+    if (sink_linear <= target_linear) return 1.0f;
+    float g = target_linear / sink_linear;
+    return g > 1.0f ? 1.0f : g;
 }
 
 clackety_mixer_t *clackety_mixer_create(double output_sample_rate, float master_gain) {

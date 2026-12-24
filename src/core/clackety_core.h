@@ -10,13 +10,14 @@ extern "C" {
 #endif
 
 #ifndef CLACKETY_VERSION
-#define CLACKETY_VERSION "2.0.8"
+#define CLACKETY_VERSION "2.1.0"
 #endif
 
-#define CLACKETY_MAX_KEYCODES   256
-#define CLACKETY_MAX_VOICES     64
-#define CLACKETY_QUEUE_CAPACITY 256
-#define CLACKETY_DEFAULT_PACK   "ibm-model-m"
+#define CLACKETY_MAX_KEYCODES     256
+#define CLACKETY_MAX_VOICES       64
+#define CLACKETY_QUEUE_CAPACITY   256
+#define CLACKETY_MAX_SINK_TARGETS 16
+#define CLACKETY_DEFAULT_PACK     "ibm-model-m"
 
 typedef enum {
     CLACKETY_CAT_ALPHA     = 0,
@@ -93,6 +94,11 @@ typedef struct {
 } clackety_pack_t;
 
 typedef struct {
+    char name[128];
+    double volume; /* 0.0 ... 1.0 */
+} clackety_sink_target_t;
+
+typedef struct {
     bool is_enabled;
     char pack_id[128];
     double volume;        /* 0.0 ... 1.0 */
@@ -104,6 +110,9 @@ typedef struct {
     bool play_modifiers;
     bool mute_in_secure_input;
     bool global_shortcut_enabled;
+    bool constant_volume;
+    clackety_sink_target_t sink_targets[CLACKETY_MAX_SINK_TARGETS];
+    size_t sink_target_count;
     uint64_t ignored_keys[4]; /* 256-bit bitmap of evdev codes ignored from global input */
 } clackety_settings_t;
 
@@ -165,7 +174,9 @@ bool clackety_pack_slice(const clackety_pack_t *pack, uint16_t evdev_code, clack
 /* mixer.c */
 void clackety_settings_default(clackety_settings_t *s);
 void clackety_settings_clamp(clackety_settings_t *s);
+float clackety_volume_to_linear(double volume_0_1);
 float clackety_settings_linear_gain(const clackety_settings_t *s);
+float clackety_constant_volume_gain(float target_linear, float sink_linear, bool sink_muted);
 
 clackety_mixer_t *clackety_mixer_create(double output_sample_rate, float master_gain);
 void clackety_mixer_destroy(clackety_mixer_t *m);

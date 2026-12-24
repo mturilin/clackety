@@ -31,6 +31,10 @@ struct clackety_engine {
     char custom_dir[512];
     char config_path[512];
     char last_error[256];
+    char active_sink[128];
+    float sink_linear;
+    bool sink_muted;
+    bool sink_known;
     bool is_first_launch;
     double preview_until_sec;
 
@@ -104,6 +108,60 @@ static bool rm_rf_dir(const char *path) {
     return rmdir(path) == 0;
 }
 
+static double resolve_target_volume_locked(const clackety_engine_t *e) {
+    if (e->settings.constant_volume && e->active_sink[0]) {
+        for (size_t i = 0; i < e->settings.sink_target_count; i++) {
+            if (strcmp(e->settings.sink_targets[i].name, e->active_sink) == 0) {
+                return e->settings.sink_targets[i].volume;
+            }
+        }
+    }
+    return e->settings.volume;
+}
+
+static float compute_effective_gain_locked(const clackety_engine_t *e) {
+    float target_lin = clackety_volume_to_linear(resolve_target_volume_locked(e));
+    if (!e->settings.constant_volume || !e->sink_known) {
+        return target_lin;
+    }
+    return clackety_constant_volume_gain(target_lin, e->sink_linear, e->sink_muted);
+}
+
+static void update_mixer_gain_locked(clackety_engine_t *e) {
+    if (e->mixer) {
+        clackety_mixer_set_master_gain(e->mixer, compute_effective_gain_locked(e));
+    }
+}
+
+static bool set_sink_target_locked(clackety_engine_t *e, const char *sink_name, double volume) {
+    if (!sink_name || !sink_name[0]) return false;
+    if (volume < 0.0) volume = 0.0;
+    if (volume > 1.0) volume = 1.0;
+    for (size_t i = 0; i < e->settings.sink_target_count; i++) {
+        if (strcmp(e->settings.sink_targets[i].name, sink_name) == 0) {
+            e->settings.sink_targets[i].volume = volume;
+            return true;
+        }
+    }
+    if (e->settings.sink_target_count >= CLACKETY_MAX_SINK_TARGETS) return false;
+    clackety_sink_target_t *dst = &e->settings.sink_targets[e->settings.sink_target_count++];
+    snprintf(dst->name, sizeof(dst->name), "%s", sink_name);
+    dst->volume = volume;
+    return true;
+}
+
+static bool clear_sink_target_locked(clackety_engine_t *e, const char *sink_name) {
+    if (!sink_name || !sink_name[0]) return false;
+    for (size_t i = 0; i < e->settings.sink_target_count; i++) {
+        if (strcmp(e->settings.sink_targets[i].name, sink_name) == 0) {
+            e->settings.sink_targets[i] = e->settings.sink_targets[e->settings.sink_target_count - 1];
+            e->settings.sink_target_count--;
+            return true;
+        }
+    }
+    return false;
+}
+
 static void save_config_locked(const clackety_engine_t *e) {
     if (!e->config_path[0]) return;
     ensure_parent_dir(e->config_path);
@@ -124,7 +182,8 @@ static void save_config_locked(const clackety_engine_t *e) {
             "  \"playKeyUp\": %s,\n"
             "  \"playModifiers\": %s,\n"
             "  \"muteInSecureInput\": %s,\n"
-            "  \"globalShortcutEnabled\": %s",
+            "  \"globalShortcutEnabled\": %s,\n"
+            "  \"constantVolume\": %s",
             s->is_enabled ? "true" : "false",
             s->pack_id,
             s->volume,
@@ -135,7 +194,18 @@ static void save_config_locked(const clackety_engine_t *e) {
             s->play_key_up ? "true" : "false",
             s->play_modifiers ? "true" : "false",
             s->mute_in_secure_input ? "true" : "false",
-            s->global_shortcut_enabled ? "true" : "false");
+            s->global_shortcut_enabled ? "true" : "false",
+            s->constant_volume ? "true" : "false");
+    if (s->sink_target_count > 0) {
+        fprintf(f, ",\n  \"sinkTargets\": {\n");
+        for (size_t i = 0; i < s->sink_target_count; i++) {
+            fprintf(f, "    \"%s\": %.4f%s\n",
+                    s->sink_targets[i].name,
+                    s->sink_targets[i].volume,
+                    (i + 1 < s->sink_target_count) ? "," : "");
+        }
+        fprintf(f, "  }");
+    }
     if (has_ignored_keys(s)) {
         fprintf(f, ",\n  \"ignoredKeys\": [");
         bool first = true;
@@ -173,6 +243,47 @@ static double parse_num_field(const char *buf, const char *key, double fallback)
     char *end = NULL;
     double v = strtod(p + 1, &end);
     return end > p + 1 ? v : fallback;
+}
+
+static void parse_sink_targets_field(const char *buf, clackety_settings_t *s) {
+    s->sink_target_count = 0;
+    const char *p = strstr(buf, "\"sinkTargets\"");
+    if (!p) return;
+    p = strchr(p, ':');
+    if (!p) return;
+    p++;
+    while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+    if (*p != '{') return;
+    p++;
+    while (*p && s->sink_target_count < CLACKETY_MAX_SINK_TARGETS) {
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n' || *p == ',') p++;
+        if (*p == '}') break;
+        if (*p != '"') break;
+        p++;
+        char name[128] = {0};
+        size_t n = 0;
+        while (*p && *p != '"' && n + 1 < sizeof(name)) {
+            if (*p == '\\' && p[1]) p++;
+            name[n++] = *p++;
+        }
+        if (*p != '"') break;
+        p++;
+        while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++;
+        if (*p != ':') break;
+        p++;
+        char *end = NULL;
+        double v = strtod(p, &end);
+        if (end == p) break;
+        p = end;
+        if (name[0]) {
+            if (v < 0.0) v = 0.0;
+            if (v > 1.0) v = 1.0;
+            snprintf(s->sink_targets[s->sink_target_count].name,
+                     sizeof(s->sink_targets[s->sink_target_count].name), "%s", name);
+            s->sink_targets[s->sink_target_count].volume = v;
+            s->sink_target_count++;
+        }
+    }
 }
 
 static void parse_ignored_keys_field(const char *buf, uint64_t out[4]) {
@@ -216,6 +327,7 @@ static void load_config(clackety_engine_t *e) {
     e->settings.play_modifiers = parse_bool_field(buf, "\"playModifiers\"", true);
     e->settings.mute_in_secure_input = parse_bool_field(buf, "\"muteInSecureInput\"", true);
     e->settings.global_shortcut_enabled = parse_bool_field(buf, "\"globalShortcutEnabled\"", true);
+    e->settings.constant_volume = parse_bool_field(buf, "\"constantVolume\"", false);
     e->settings.volume = parse_num_field(buf, "\"volume\"", e->settings.volume);
     e->settings.pitch_shift = parse_num_field(buf, "\"pitchShift\"", e->settings.pitch_shift);
     e->settings.variation = parse_num_field(buf, "\"variation\"", e->settings.variation);
@@ -231,6 +343,7 @@ static void load_config(clackety_engine_t *e) {
             e->settings.pack_id[q - p] = '\0';
         }
     }
+    parse_sink_targets_field(buf, &e->settings);
     parse_ignored_keys_field(buf, e->settings.ignored_keys);
     clackety_settings_clamp(&e->settings);
 }
@@ -297,7 +410,7 @@ static bool activate_pack_locked(clackety_engine_t *e, const char *pack_id) {
 }
 
 static void preview_locked(clackety_engine_t *e, uint16_t code, clackety_phase_t phase, double delay_sec, float vel) {
-    if (!e->active_pack || e->settings.volume <= 0.0001) return;
+    if (!e->active_pack || resolve_target_volume_locked(e) <= 0.0001) return;
     if (phase == CLACKETY_PHASE_UP && (!e->settings.play_key_up || e->settings.key_up_volume <= 0.0001)) return;
     wake_for_preview_locked(e, delay_sec + 1.5);
     clackety_settings_t s = e->settings;
@@ -319,6 +432,7 @@ static bool trigger_key_common(clackety_engine_t *e, uint16_t evdev_code, clacke
                                bool is_secure, double delay_sec, bool from_input) {
     pthread_mutex_lock(&e->mu);
     clackety_settings_t s = e->settings;
+    double eff_vol = resolve_target_volume_locked(e);
     const clackety_pack_t *pack = e->active_pack;
     pthread_mutex_unlock(&e->mu);
 
@@ -330,7 +444,7 @@ static bool trigger_key_common(clackety_engine_t *e, uint16_t evdev_code, clacke
     }
 
     bool played = false;
-    if (!suppressed && s.is_enabled && pack && s.volume > 0.0001) {
+    if (!suppressed && s.is_enabled && pack && eff_vol > 0.0001) {
         bool blocked_secure = is_secure && s.mute_in_secure_input;
         bool skip_up = (phase == CLACKETY_PHASE_UP) && (!s.play_key_up || s.key_up_volume <= 0.0001);
         bool skip_mod = (!s.play_modifiers) && clackety_evdev_is_modifier(evdev_code);
@@ -389,6 +503,11 @@ static void on_audio_error(const char *msg, void *userdata) {
     pthread_mutex_unlock(&e->mu);
 }
 
+static void on_platform_sink(const char *sink_name, float linear_volume, bool muted, void *userdata) {
+    clackety_engine_t *e = (clackety_engine_t *)userdata;
+    clackety_engine_set_sink_state(e, sink_name, linear_volume, muted);
+}
+
 clackety_engine_t *clackety_engine_create(const clackety_engine_opts_t *opts) {
     clackety_engine_t *e = (clackety_engine_t *)calloc(1, sizeof(*e));
     if (!e) return NULL;
@@ -416,7 +535,10 @@ clackety_engine_t *clackety_engine_create(const clackety_engine_opts_t *opts) {
     uint32_t frames = (opts && opts->target_buffer_frames > 0) ? opts->target_buffer_frames : 64;
     if (!opts || !opts->disable_audio) {
         e->audio = clackety_audio_start(e->mixer, frames, on_audio_error, e);
-        if (e->audio) clackety_audio_set_active(e->audio, e->settings.is_enabled);
+        if (e->audio) {
+            clackety_audio_set_sink_callback(e->audio, on_platform_sink, e);
+            clackety_audio_set_active(e->audio, e->settings.is_enabled);
+        }
     }
     if (!opts || !opts->disable_input) {
         e->input = clackety_input_create(on_platform_key, e);
@@ -455,6 +577,12 @@ void clackety_engine_get_status(clackety_engine_t *e, clackety_status_t *out) {
     }
     snprintf(out->last_error, sizeof(out->last_error), "%s", e->last_error);
     out->is_first_launch = e->is_first_launch;
+    snprintf(out->active_sink, sizeof(out->active_sink), "%s", e->active_sink);
+    out->sink_linear = e->sink_linear;
+    out->sink_muted = e->sink_muted;
+    out->sink_known = e->sink_known;
+    out->effective_target_volume = resolve_target_volume_locked(e);
+    out->effective_gain = compute_effective_gain_locked(e);
     pthread_mutex_unlock(&e->mu);
 
     snprintf(out->backend_name, sizeof(out->backend_name), "%s", clackety_audio_backend_name());
@@ -589,9 +717,13 @@ void clackety_engine_toggle_enabled(clackety_engine_t *e, bool preview) {
 void clackety_engine_set_volume(clackety_engine_t *e, double v) {
     if (!e) return;
     pthread_mutex_lock(&e->mu);
-    e->settings.volume = v;
-    clackety_settings_clamp(&e->settings);
-    clackety_mixer_set_master_gain(e->mixer, clackety_settings_linear_gain(&e->settings));
+    if (e->settings.constant_volume && e->active_sink[0]) {
+        (void)set_sink_target_locked(e, e->active_sink, v);
+    } else {
+        e->settings.volume = v;
+        clackety_settings_clamp(&e->settings);
+    }
+    update_mixer_gain_locked(e);
     save_config_locked(e);
     pthread_mutex_unlock(&e->mu);
 }
@@ -663,6 +795,60 @@ void clackety_engine_set_global_shortcut(clackety_engine_t *e, bool on) {
     save_config_locked(e);
     pthread_mutex_unlock(&e->mu);
     if (e->hotkey) clackety_hotkey_set_enabled(e->hotkey, on);
+}
+
+void clackety_engine_set_constant_volume(clackety_engine_t *e, bool on) {
+    if (!e) return;
+    pthread_mutex_lock(&e->mu);
+    e->settings.constant_volume = on;
+    update_mixer_gain_locked(e);
+    save_config_locked(e);
+    pthread_mutex_unlock(&e->mu);
+}
+
+bool clackety_engine_set_sink_target(clackety_engine_t *e, const char *sink_name, double volume) {
+    if (!e || !sink_name || !sink_name[0]) return false;
+    pthread_mutex_lock(&e->mu);
+    const char *target = (strcmp(sink_name, "default") == 0) ? e->active_sink : sink_name;
+    bool ok = set_sink_target_locked(e, target, volume);
+    if (ok) {
+        update_mixer_gain_locked(e);
+        save_config_locked(e);
+    }
+    pthread_mutex_unlock(&e->mu);
+    return ok;
+}
+
+bool clackety_engine_clear_sink_target(clackety_engine_t *e, const char *sink_name) {
+    if (!e || !sink_name || !sink_name[0]) return false;
+    pthread_mutex_lock(&e->mu);
+    const char *target = (strcmp(sink_name, "default") == 0) ? e->active_sink : sink_name;
+    bool ok = clear_sink_target_locked(e, target);
+    if (ok) {
+        update_mixer_gain_locked(e);
+        save_config_locked(e);
+    }
+    pthread_mutex_unlock(&e->mu);
+    return ok;
+}
+
+void clackety_engine_set_sink_state(clackety_engine_t *e, const char *sink_name,
+                                    float linear_volume, bool muted) {
+    if (!e) return;
+    pthread_mutex_lock(&e->mu);
+    if (sink_name && sink_name[0]) {
+        if (strcmp(e->active_sink, sink_name) != 0) {
+            snprintf(e->active_sink, sizeof(e->active_sink), "%s", sink_name);
+            if (linear_volume < 0.0f) e->sink_known = false;
+        }
+    }
+    if (linear_volume >= 0.0f) {
+        e->sink_linear = linear_volume;
+        e->sink_known = true;
+    }
+    e->sink_muted = muted;
+    update_mixer_gain_locked(e);
+    pthread_mutex_unlock(&e->mu);
 }
 
 void clackety_engine_reset_tuning(clackety_engine_t *e) {

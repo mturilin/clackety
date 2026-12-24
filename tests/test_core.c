@@ -336,6 +336,81 @@ static void test_engine_lifecycle(const char *sounds_dir) {
 
     assert(clackety_engine_remove_custom_pack(e, "ibm-model-m") == false);
 
+    /* Constant / absolute volume math */
+    {
+        float t_lin = clackety_volume_to_linear(0.50);
+        assert(fabsf(t_lin - powf(0.50f, 1.55f)) < 1e-5f);
+        assert(clackety_constant_volume_gain(t_lin, 0.421875f, true) == 0.0f);   /* muted */
+        assert(clackety_constant_volume_gain(t_lin, 0.0f, false) == 0.0f);       /* S = 0 */
+        assert(clackety_constant_volume_gain(0.0f, 0.50f, false) == 0.0f);       /* T = 0 */
+        assert(clackety_constant_volume_gain(t_lin, 0.20f, false) == 1.0f);      /* S < T */
+        assert(clackety_constant_volume_gain(t_lin, t_lin, false) == 1.0f);      /* S == T */
+        float g = clackety_constant_volume_gain(t_lin, 0.421875f, false);        /* S > T (wpctl 0.75) */
+        assert(fabsf(g * 0.421875f - t_lin) < 1e-5f);
+        float g_full = clackety_constant_volume_gain(t_lin, 1.0f, false);
+        assert(fabsf(g_full * 1.0f - t_lin) < 1e-5f);
+    }
+
+    /* Constant volume & per-sink targets on engine */
+    {
+        const char *spk = "audio_effect.j413-convolver";
+        const char *hp  = "alsa_output.platform-sound.HiFi__Headphones__sink";
+
+        clackety_engine_set_volume(e, 0.45);
+        clackety_engine_set_constant_volume(e, true);
+        clackety_engine_get_status(e, &st);
+        assert(st.settings.constant_volume == true);
+        assert(st.sink_known == false);
+        assert(fabsf(st.effective_gain - clackety_volume_to_linear(0.45)) < 1e-5f);
+
+        /* Set speaker state (S = 0.75^3 = 0.421875); volume adjustment writes speaker target only */
+        clackety_engine_set_sink_state(e, spk, 0.421875f, false);
+        clackety_engine_set_volume(e, 0.50);
+        clackety_engine_get_status(e, &st);
+        assert(fabs(st.settings.volume - 0.45) < 1e-4); /* global fallback preserved */
+        assert(fabs(st.effective_target_volume - 0.50) < 1e-4);
+        assert(fabsf(st.effective_gain * 0.421875f - clackety_volume_to_linear(0.50)) < 1e-5f);
+
+        /* Muted sink -> gain 0.0 */
+        clackety_engine_set_sink_state(e, spk, 0.421875f, true);
+        clackety_engine_get_status(e, &st);
+        assert(st.effective_gain == 0.0f);
+
+        /* Switch to headphones (S = 0.40^3 = 0.064 < T_lin) -> capped at 1.0, falls back to 0.45 */
+        clackety_engine_set_sink_state(e, hp, 0.064f, false);
+        clackety_engine_get_status(e, &st);
+        assert(fabs(st.effective_target_volume - 0.45) < 1e-4);
+        assert(st.effective_gain == 1.0f);
+
+        /* Explicit per-sink target for headphones doesn't affect speakers */
+        assert(clackety_engine_set_sink_target(e, hp, 0.15) == true);
+        clackety_engine_get_status(e, &st);
+        assert(fabs(st.effective_target_volume - 0.15) < 1e-4);
+        assert(fabsf(st.effective_gain * 0.064f - clackety_volume_to_linear(0.15)) < 1e-5f);
+
+        /* Clearing speaker override restores fallback */
+        assert(clackety_engine_clear_sink_target(e, spk) == true);
+        clackety_engine_set_sink_state(e, spk, 0.80f, false);
+        clackety_engine_get_status(e, &st);
+        assert(fabs(st.effective_target_volume - 0.45) < 1e-4);
+        assert(fabsf(st.effective_gain * 0.80f - clackety_volume_to_linear(0.45)) < 1e-5f);
+
+        /* Reload verifies constantVolume & sinkTargets persist */
+        clackety_engine_destroy(e);
+        e = clackety_engine_create(&opts);
+        assert(e != NULL);
+        clackety_engine_get_status(e, &st);
+        assert(st.settings.constant_volume == true);
+        assert(st.settings.sink_target_count == 1);
+        assert(strcmp(st.settings.sink_targets[0].name, hp) == 0);
+        assert(fabs(st.settings.sink_targets[0].volume - 0.15) < 1e-4);
+
+        /* Restore defaults for subsequent tests */
+        clackety_engine_clear_sink_target(e, hp);
+        clackety_engine_set_constant_volume(e, false);
+        clackety_engine_set_volume(e, 0.70);
+    }
+
     /* suppress() blocks global input without flipping is_enabled or writing config */
     clackety_engine_get_status(e, &st);
     assert(st.settings.is_enabled == true);

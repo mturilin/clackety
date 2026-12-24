@@ -15,10 +15,12 @@ typedef void (*clackety_key_cb_t)(uint16_t evdev_code, clackety_phase_t phase,
                                   bool is_secure_input, double delay_seconds, void *userdata);
 typedef void (*clackety_hotkey_cb_t)(void *userdata);
 typedef void (*clackety_error_cb_t)(const char *message, void *userdata);
+typedef void (*clackety_sink_cb_t)(const char *sink_name, float linear_volume, bool muted, void *userdata);
 
 /* Audio output backend (CoreAudio on macOS, PipeWire/ALSA on Linux) */
 clackety_audio_t *clackety_audio_start(clackety_mixer_t *mixer, uint32_t target_frames,
                                        clackety_error_cb_t on_error, void *userdata);
+void clackety_audio_set_sink_callback(clackety_audio_t *audio, clackety_sink_cb_t cb, void *userdata);
 void clackety_audio_set_active(clackety_audio_t *audio, bool active);
 void clackety_audio_stop(clackety_audio_t *audio);
 const char *clackety_audio_backend_name(void);
