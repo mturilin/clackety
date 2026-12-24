@@ -53,7 +53,88 @@ static void test_key_map_and_modifiers(void) {
     assert(clackety_mod_tracker_handle_macos(&mt, 57, MASK_ALPHA) == CLACKETY_MOD_NONE);
     assert(clackety_mod_tracker_handle_macos(&mt, 57, 0) == CLACKETY_MOD_TAP);
 
-    printf("  [ok] key_map & modifier tracker\n");
+    /* Linux evdev repeat & synthetic remap burst filter */
+    {
+        typedef struct { double t_ms; uint16_t code; int val; } ev_t;
+        const uint64_t BASE = 1000ULL * 1000000ULL;
+        clackety_evdev_filter_t f;
+
+        /* Bare KEY_RIGHT hold (1, 2, 2, 2, 0) -> 1 down, 1 up */
+        clackety_evdev_filter_reset(&f);
+        assert(clackety_evdev_filter_event(&f, 106, 1, BASE + 0ULL) == true);
+        assert(clackety_evdev_filter_event(&f, 106, 2, BASE + 250000000ULL) == false);
+        assert(clackety_evdev_filter_event(&f, 106, 2, BASE + 283000000ULL) == false);
+        assert(clackety_evdev_filter_event(&f, 106, 0, BASE + 320000000ULL) == true);
+
+        /* Duplicate downs without up (1, 1, 1, 0) -> 1 down, 1 up */
+        clackety_evdev_filter_reset(&f);
+        assert(clackety_evdev_filter_event(&f, 106, 1, BASE + 0ULL) == true);
+        assert(clackety_evdev_filter_event(&f, 106, 1, BASE + 250000000ULL) == false);
+        assert(clackety_evdev_filter_event(&f, 106, 1, BASE + 300000000ULL) == false);
+        assert(clackety_evdev_filter_event(&f, 106, 0, BASE + 350000000ULL) == true);
+        assert(clackety_evdev_filter_event(&f, 106, 0, BASE + 360000000ULL) == false);
+
+        /* Trace 1a from okarun: Alt-Right -> Ctrl-Right hold (47 EV_KEY events, 8x 106 down) */
+        static const ev_t trace_1a[] = {
+            {0.00, 56, 1}, {50.09, 29, 1}, {50.23, 56, 0}, {50.29, 106, 1}, {50.31, 106, 0},
+            {75.46, 56, 1}, {101.52, 29, 0},
+            {300.34, 29, 1}, {301.24, 56, 0}, {301.33, 106, 1}, {301.41, 106, 0}, {326.58, 56, 1}, {352.44, 29, 0},
+            {353.12, 29, 1}, {353.38, 56, 0}, {353.44, 106, 1}, {353.46, 106, 0}, {378.61, 56, 1}, {404.15, 29, 0},
+            {404.26, 29, 1}, {404.63, 56, 0}, {405.52, 106, 1}, {405.54, 106, 0}, {430.67, 56, 1}, {456.64, 29, 0},
+            {457.29, 29, 1}, {457.33, 56, 0}, {457.35, 106, 1}, {457.36, 106, 0}, {482.48, 56, 1}, {509.98, 29, 0},
+            {510.14, 29, 1}, {510.16, 56, 0}, {510.17, 106, 1}, {510.18, 106, 0}, {535.30, 56, 1}, {561.21, 29, 0},
+            {561.33, 29, 1}, {561.40, 56, 0}, {561.42, 106, 1}, {561.44, 106, 0}, {586.60, 56, 1}, {611.95, 29, 0},
+            {612.06, 29, 1}, {612.41, 56, 0}, {612.48, 106, 1}, {612.57, 106, 0},
+        };
+        clackety_evdev_filter_reset(&f);
+        int downs_106 = 0, ups_106 = 0, total_downs = 0;
+        for (size_t i = 0; i < sizeof(trace_1a) / sizeof(trace_1a[0]); i++) {
+            uint64_t t = BASE + (uint64_t)(trace_1a[i].t_ms * 1e6);
+            if (clackety_evdev_filter_event(&f, trace_1a[i].code, trace_1a[i].val, t)) {
+                if (trace_1a[i].val == 1) total_downs++;
+                if (trace_1a[i].code == 106 && trace_1a[i].val == 1) downs_106++;
+                if (trace_1a[i].code == 106 && trace_1a[i].val == 0) ups_106++;
+            }
+        }
+        /* Initial press + repeat #1 at 250ms pass; all repeats #2..#6 (and their mod churn) are silenced. */
+        assert(downs_106 == 2);
+        assert(ups_106 == 0);
+        assert(total_downs == 5); /* 56, 29, 106 (initial) + 29, 106 (repeat #1) */
+
+        /* Rapid double-tap (okarun trace 3): both Alt+Right taps play cleanly */
+        static const ev_t trace_3[] = {
+            {0.00, 56, 1}, {50.28, 29, 1}, {50.43, 56, 0}, {50.56, 106, 1}, {50.57, 106, 0},
+            {75.70, 56, 1}, {100.98, 29, 0},
+            {180.65, 29, 1}, {180.70, 56, 0}, {180.71, 106, 1}, {180.72, 106, 0},
+            {205.84, 56, 1}, {231.03, 29, 0}, {281.01, 56, 0},
+        };
+        clackety_evdev_filter_reset(&f);
+        downs_106 = 0;
+        bool saw_final_alt_up = false;
+        for (size_t i = 0; i < sizeof(trace_3) / sizeof(trace_3[0]); i++) {
+            uint64_t t = BASE + (uint64_t)(trace_3[i].t_ms * 1e6);
+            if (clackety_evdev_filter_event(&f, trace_3[i].code, trace_3[i].val, t)) {
+                if (trace_3[i].code == 106 && trace_3[i].val == 1) downs_106++;
+                if (trace_3[i].t_ms == 281.01 && trace_3[i].code == 56 && trace_3[i].val == 0) saw_final_alt_up = true;
+            }
+        }
+        assert(downs_106 == 2);
+        assert(saw_final_alt_up == true);
+
+        /* Unrelated Shift+A immediately after Alt+Right synthetic tap is never suppressed */
+        clackety_evdev_filter_reset(&f);
+        assert(clackety_evdev_filter_event(&f, 56, 1, BASE + 0ULL) == true);
+        assert(clackety_evdev_filter_event(&f, 29, 1, BASE + 50000000ULL) == true);
+        assert(clackety_evdev_filter_event(&f, 56, 0, BASE + 50200000ULL) == true);
+        assert(clackety_evdev_filter_event(&f, 106, 1, BASE + 50300000ULL) == true);
+        assert(clackety_evdev_filter_event(&f, 106, 0, BASE + 50320000ULL) == false);
+        assert(clackety_evdev_filter_event(&f, 42, 1, BASE + 70000000ULL) == true); /* Shift down */
+        assert(clackety_evdev_filter_event(&f, 30, 1, BASE + 75000000ULL) == true); /* A down */
+        assert(clackety_evdev_filter_event(&f, 30, 0, BASE + 135000000ULL) == true); /* A up */
+        assert(clackety_evdev_filter_event(&f, 42, 0, BASE + 140000000ULL) == true); /* Shift up */
+    }
+
+    printf("  [ok] key_map, modifier tracker & evdev repeat filter\n");
 }
 
 static void test_wav_roundtrip(void) {

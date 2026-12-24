@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #ifndef CLACKETY_VERSION
-#define CLACKETY_VERSION "2.0.6"
+#define CLACKETY_VERSION "2.0.7"
 #endif
 
 #define CLACKETY_MAX_KEYCODES   256
@@ -123,6 +123,18 @@ typedef struct {
     int8_t caps_lock_on;   /* -1 = unknown, 0 = off, 1 = on */
 } clackety_modifier_tracker_t;
 
+/* Filters duplicate EV_KEY downs and synthetic remap repeat bursts (e.g. xremap keymap)
+ * on a Linux evdev device without adding latency to real keystrokes. */
+typedef struct {
+    uint64_t pressed[4];         /* 256-bit currently-down bitmap */
+    uint64_t down_ns[256];       /* timestamp of last value=1 event per key */
+    uint64_t up_ns[256];         /* timestamp of last value=0 event per key */
+    uint64_t synth_down_ns[256]; /* last down timestamp of a synthetic (<5ms) tap burst */
+    uint64_t mod_event_ns[256];  /* timestamp of last modifier transition */
+    uint64_t synth_mods[4];      /* modifiers participating in the active synthetic chord */
+    uint64_t synth_mod_until_ns; /* deadline for suppressing synthetic modifier churn */
+} clackety_evdev_filter_t;
+
 typedef struct clackety_mixer clackety_mixer_t;
 
 /* key_map.c — Canonical keycodes use standard Linux evdev KEY_* values. */
@@ -135,6 +147,9 @@ bool clackety_evdev_is_modifier(uint16_t code);
 void clackety_mod_tracker_reset(clackety_modifier_tracker_t *t);
 clackety_mod_transition_t clackety_mod_tracker_handle_macos(
     clackety_modifier_tracker_t *t, uint16_t macos_vk, uint64_t raw_flags);
+
+void clackety_evdev_filter_reset(clackety_evdev_filter_t *f);
+bool clackety_evdev_filter_event(clackety_evdev_filter_t *f, uint16_t code, int value, uint64_t now_ns);
 
 /* pack.c */
 int clackety_read_wav_mono(const char *path, float **out_samples, size_t *out_count, double *out_rate);

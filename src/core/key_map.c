@@ -266,3 +266,76 @@ clackety_mod_transition_t clackety_mod_tracker_handle_macos(
     }
     return CLACKETY_MOD_NONE;
 }
+
+void clackety_evdev_filter_reset(clackety_evdev_filter_t *f) {
+    if (!f) return;
+    memset(f, 0, sizeof(*f));
+}
+
+bool clackety_evdev_filter_event(clackety_evdev_filter_t *f, uint16_t code, int value, uint64_t now_ns) {
+    if (!f) return (value == 0 || value == 1);
+    if (value != 0 && value != 1) return false;
+    if (code >= 256) return true;
+
+    static const uint64_t SYNTH_TAP_NS      = 5ULL * 1000000ULL;
+    static const uint64_t BOUNCE_UP_DOWN_NS = 5ULL * 1000000ULL;
+    static const uint64_t SYNTH_BURST_NS    = 95ULL * 1000000ULL;
+    static const uint64_t MOD_LOOKBACK_NS   = 10ULL * 1000000ULL;
+    static const uint16_t MOD_CODES[] = { 29, 42, 54, 56, 58, 97, 100, 125, 126, 127, 240 };
+
+    if (f->synth_mod_until_ns > 0 && now_ns >= f->synth_mod_until_ns) {
+        memset(f->synth_mods, 0, sizeof(f->synth_mods));
+        f->synth_mod_until_ns = 0;
+    }
+
+    uint64_t bit = 1ULL << (code & 63u);
+    bool is_mod = clackety_evdev_is_modifier(code);
+    bool was_down = (f->pressed[code >> 6] & bit) != 0;
+    bool in_synth_mod = is_mod && f->synth_mod_until_ns > 0 &&
+                        (f->synth_mods[code >> 6] & bit) != 0;
+
+    if (is_mod) f->mod_event_ns[code] = now_ns;
+
+    if (value == 1) {
+        f->pressed[code >> 6] |= bit;
+        if (was_down) return false;
+
+        uint64_t prev_up = f->up_ns[code];
+        uint64_t prev_synth = f->synth_down_ns[code];
+        f->down_ns[code] = now_ns;
+
+        if (prev_up > 0 && now_ns >= prev_up && now_ns - prev_up < BOUNCE_UP_DOWN_NS) {
+            if (in_synth_mod) f->synth_mod_until_ns = now_ns + SYNTH_BURST_NS;
+            return false;
+        }
+        if (!is_mod && prev_synth > 0 && now_ns >= prev_synth && now_ns - prev_synth < SYNTH_BURST_NS) {
+            f->synth_down_ns[code] = now_ns;
+            f->synth_mod_until_ns = now_ns + SYNTH_BURST_NS;
+            return false;
+        }
+        if (in_synth_mod) return false;
+        return true;
+    }
+
+    /* value == 0 */
+    f->pressed[code >> 6] &= ~bit;
+    if (!was_down) return false;
+
+    uint64_t prev_down = f->down_ns[code];
+    f->up_ns[code] = now_ns;
+
+    if (!is_mod && prev_down > 0 && now_ns >= prev_down && now_ns - prev_down < SYNTH_TAP_NS) {
+        f->synth_down_ns[code] = prev_down;
+        f->synth_mod_until_ns = now_ns + SYNTH_BURST_NS;
+        for (size_t i = 0; i < sizeof(MOD_CODES) / sizeof(MOD_CODES[0]); i++) {
+            uint16_t mc = MOD_CODES[i];
+            uint64_t mt = f->mod_event_ns[mc];
+            if (mt > 0 && now_ns >= mt && now_ns - mt <= MOD_LOOKBACK_NS) {
+                f->synth_mods[mc >> 6] |= 1ULL << (mc & 63u);
+            }
+        }
+        return false;
+    }
+    if (in_synth_mod) return false;
+    return true;
+}

@@ -15,12 +15,27 @@
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #define MAX_KBD_FDS 32
 #define TEST_BIT(bit, arr) (((arr)[(bit) / 8] >> ((bit) % 8)) & 1)
 
-typedef struct { int fd; char path[300]; } kbd_dev_t;
+typedef struct {
+    int fd;
+    bool use_ev_time;
+    char path[300];
+    clackety_evdev_filter_t filter;
+} kbd_dev_t;
+
+static uint64_t evdev_now_ns(const struct input_event *ev, bool use_ev_time) {
+    if (use_ev_time) {
+        return (uint64_t)ev->time.tv_sec * 1000000000ULL + (uint64_t)ev->time.tv_usec * 1000ULL;
+    }
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+}
 
 struct clackety_input {
     clackety_key_cb_t cb;
@@ -63,7 +78,10 @@ static void scan_keyboards(clackety_input_t *in) {
         int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
         if (fd < 0) { if (errno == EACCES || errno == EPERM) saw_eacces = true; continue; }
         if (!is_keyboard_device(fd)) { close(fd); continue; }
+        int clk = CLOCK_MONOTONIC;
         in->devs[in->dev_count].fd = fd;
+        in->devs[in->dev_count].use_ev_time = (ioctl(fd, EVIOCSCLOCKID, &clk) == 0);
+        clackety_evdev_filter_reset(&in->devs[in->dev_count].filter);
         snprintf(in->devs[in->dev_count].path, sizeof(in->devs[in->dev_count].path), "%s", path);
         in->dev_count++;
     }
@@ -116,6 +134,10 @@ static void *evdev_thread_main(void *arg) {
                 size_t cnt = (size_t)n / sizeof(struct input_event);
                 for (size_t k = 0; k < cnt; k++) {
                     if (evs[k].type != EV_KEY) continue;
+                    uint64_t ts_ns = evdev_now_ns(&evs[k], in->devs[i].use_ev_time);
+                    if (!clackety_evdev_filter_event(&in->devs[i].filter, evs[k].code, evs[k].value, ts_ns)) {
+                        continue;
+                    }
                     if (evs[k].value == 1) in->cb(evs[k].code, CLACKETY_PHASE_DOWN, false, 0.0, in->userdata);
                     else if (evs[k].value == 0) in->cb(evs[k].code, CLACKETY_PHASE_UP, false, 0.0, in->userdata);
                 }
