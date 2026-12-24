@@ -48,6 +48,12 @@ public:
         out.keyUpVolume = static_cast<int>(std::llround(st.settings.key_up_volume * 100.0));
         out.playKeyUp = st.settings.play_key_up;
         out.playModifiers = st.settings.play_modifiers;
+        out.constantVolume = st.settings.constant_volume;
+        out.activeSink = QString::fromUtf8(st.active_sink);
+        out.sinkVolume = st.sink_known ? static_cast<int>(std::llround(static_cast<double>(st.sink_linear) * 100.0)) : -1;
+        out.sinkMuted = st.sink_muted;
+        out.effectiveVolume = static_cast<int>(std::llround(st.effective_target_volume * 100.0));
+        out.effectiveGain = static_cast<int>(std::llround(static_cast<double>(st.effective_gain) * 100.0));
         out.muteInSecureInput = st.settings.mute_in_secure_input;
         out.globalShortcutEnabled = st.settings.global_shortcut_enabled;
         out.backendName = QString::fromUtf8(st.backend_name);
@@ -122,6 +128,7 @@ public:
     void setKeyUpVolume(int pct) override { clackety_engine_set_keyup_volume(engine_, pct / 100.0); }
     void setPlayKeyUp(bool on) override { clackety_engine_set_play_keyup(engine_, on); }
     void setPlayModifiers(bool on) override { clackety_engine_set_play_modifiers(engine_, on); }
+    void setConstantVolume(bool on) override { clackety_engine_set_constant_volume(engine_, on); }
     void setMuteSecure(bool on) override { clackety_engine_set_mute_secure(engine_, on); }
     void setGlobalShortcut(bool on) override { clackety_engine_set_global_shortcut(engine_, on); }
     void resetTuning() override { clackety_engine_reset_tuning(engine_); }

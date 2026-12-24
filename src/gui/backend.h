@@ -55,6 +55,12 @@ struct AppStatus {
     int keyUpVolume = 100;
     bool playKeyUp = true;
     bool playModifiers = true;
+    bool constantVolume = false;
+    QString activeSink;
+    int sinkVolume = -1;
+    bool sinkMuted = false;
+    int effectiveVolume = 78;
+    int effectiveGain = 0;
     bool muteInSecureInput = true;
     bool globalShortcutEnabled = true;
     QString backendName;
@@ -90,6 +96,7 @@ public:
     virtual void setKeyUpVolume(int pct) = 0;
     virtual void setPlayKeyUp(bool on) = 0;
     virtual void setPlayModifiers(bool on) = 0;
+    virtual void setConstantVolume(bool on) { (void)on; }
     virtual void setMuteSecure(bool on) = 0;
     virtual void setGlobalShortcut(bool on) = 0;
     virtual void resetTuning() = 0;

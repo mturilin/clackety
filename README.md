@@ -158,7 +158,11 @@ clackety status                    # show active pack, backend, keyboards
 clackety menu                      # interactive Walker / fzf pack switcher
 clackety set cherry-mx-blue        # switch pack directly
 clackety toggle                    # mute / unmute
-clackety volume +5                 # adjust volume
+clackety volume +5                 # adjust volume (or active sink target when constant-volume is on)
+clackety constant-volume on        # keep loudness flat when system volume changes (PipeWire)
+clackety sink-volume default 40    # set per-output target volume (0-100 or clear)
+clackety trigger 97 down           # play a keystroke respecting mute/modifiers (or: clacketyd --trigger 97 down)
+clackety suppress 250              # transiently suppress global input for 250 ms (or: clacketyd --suppress 250)
 clackety import ~/Downloads/x.zip  # import any Mechvibes v1/v2 pack
 clackety test                      # play typing preview
 ```

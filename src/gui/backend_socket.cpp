@@ -103,6 +103,12 @@ public:
         st.keyUpVolume = o.value("keyUpVolume").toInt(100);
         st.playKeyUp = o.value("playKeyUp").toBool(true);
         st.playModifiers = o.value("playModifiers").toBool(true);
+        st.constantVolume = o.value("constantVolume").toBool(false);
+        st.activeSink = o.value("activeSink").toString();
+        st.sinkVolume = o.value("sinkVolume").toInt(-1);
+        st.sinkMuted = o.value("sinkMuted").toBool(false);
+        st.effectiveVolume = o.value("effectiveVolume").toInt(st.volume);
+        st.effectiveGain = o.value("effectiveGain").toInt(0);
         st.backendName = o.value("backend").toString("pipewire");
         st.lastError = o.value("lastError").toString();
         st.keyboardCount = o.value("keyboards").toInt(0);
@@ -165,6 +171,7 @@ public:
     void setKeyUpVolume(int pct) override { sendCmd(QString("keyup-volume %1").arg(pct)); }
     void setPlayKeyUp(bool on) override { sendCmd(on ? "keyup on" : "keyup off"); }
     void setPlayModifiers(bool on) override { sendCmd(on ? "modifiers on" : "modifiers off"); }
+    void setConstantVolume(bool on) override { sendCmd(on ? "constant-volume on" : "constant-volume off"); }
     void setMuteSecure(bool) override {}
     void setGlobalShortcut(bool) override {}
     void resetTuning() override { sendCmd("reset"); }

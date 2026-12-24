@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #ifndef CLACKETY_VERSION
-#define CLACKETY_VERSION "2.1.1"
+#define CLACKETY_VERSION "2.1.2"
 #endif
 
 #define CLACKETY_MAX_KEYCODES     256

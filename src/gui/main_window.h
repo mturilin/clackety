@@ -581,6 +581,15 @@ private:
 
         lay->addWidget(buildVolumeBar(&volIconTn_, &volSliderTn_, &volPctTn_));
 
+#ifndef __APPLE__
+        volHintTn_ = new QLabel();
+        volHintTn_->setFont(uiFont(10));
+        volHintTn_->setContentsMargins(4, 0, 4, 0);
+        tertiaryLabels_.push_back(volHintTn_);
+        volHintTn_->hide();
+        lay->addWidget(volHintTn_);
+#endif
+
         // Sliders card
         auto *slidersCard = new RoundedCardFrame(11.0);
         slidersCard->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -677,6 +686,10 @@ private:
 #else
         addToggle("Modifier keys", "Shift, Ctrl, Alt, Super, Caps Lock", &modSwitch_,
                   [this](bool on) { backend_->setPlayModifiers(on); }, true);
+        addToggle("Constant loudness",
+                  "Keep keystrokes at a fixed level when system volume changes (capped at 100%, silenced on mute)",
+                  &constVolSwitch_,
+                  [this](bool on) { backend_->setConstantVolume(on); refreshStatus(true); }, true);
 #endif
         lay->addWidget(togglesCard);
 
@@ -766,11 +779,15 @@ private:
     static bool statusFieldsEqual(const AppStatus &a, const AppStatus &b) {
         return std::tie(a.connected, a.enabled, a.packID, a.volume, a.pitch, a.variation,
                         a.stereo, a.keyUpVolume, a.playKeyUp, a.playModifiers,
+                        a.constantVolume, a.activeSink, a.sinkVolume, a.sinkMuted,
+                        a.effectiveVolume, a.effectiveGain,
                         a.muteInSecureInput, a.globalShortcutEnabled, a.backendName,
                         a.lastError, a.keyboardCount, a.inputRunning, a.permissionDenied,
                         a.secureInputActive) ==
                std::tie(b.connected, b.enabled, b.packID, b.volume, b.pitch, b.variation,
                         b.stereo, b.keyUpVolume, b.playKeyUp, b.playModifiers,
+                        b.constantVolume, b.activeSink, b.sinkVolume, b.sinkMuted,
+                        b.effectiveVolume, b.effectiveGain,
                         b.muteInSecureInput, b.globalShortcutEnabled, b.backendName,
                         b.lastError, b.keyboardCount, b.inputRunning, b.permissionDenied,
                         b.secureInputActive);
@@ -811,8 +828,9 @@ private:
         }
 
         syncing_ = true;
+        const int shownVol = status_.constantVolume ? status_.effectiveVolume : status_.volume;
         enableSwitch_->setChecked(status_.enabled, isVisible());
-        syncVolumeControls(status_.volume, status_.enabled);
+        syncVolumeControls(shownVol, status_.enabled);
         if (pitchSlider_->value() != status_.pitch) pitchSlider_->setValue(status_.pitch);
         setLabelIfChanged(pitchVal_, status_.pitch == 0 ? "0%" : (status_.pitch > 0 ? QString("+%1%").arg(status_.pitch) : QString("%1%").arg(status_.pitch)));
         if (varSlider_->value() != status_.variation) varSlider_->setValue(status_.variation);
@@ -827,6 +845,20 @@ private:
         secureSwitch_->setChecked(status_.muteInSecureInput, isVisible());
         shortcutSwitch_->setChecked(status_.globalShortcutEnabled, isVisible());
         if (force) refreshLaunchAtLogin();
+#else
+        constVolSwitch_->setChecked(status_.constantVolume, isVisible());
+        const bool wasVolHint = volHintTn_->isVisible();
+        if (status_.constantVolume && !status_.activeSink.isEmpty()) {
+            QString gainPart = status_.sinkMuted ? "Muted" : QString("Gain %1%").arg(status_.effectiveGain);
+            QString hintFull = QString("Per-output target · %1 · %2").arg(status_.activeSink, gainPart);
+            QString hintElided = volHintTn_->fontMetrics().elidedText(hintFull, Qt::ElideMiddle, 348);
+            setLabelIfChanged(volHintTn_, hintElided);
+            volHintTn_->setToolTip(hintFull);
+            volHintTn_->show();
+        } else {
+            volHintTn_->hide();
+        }
+        if (wasVolHint != volHintTn_->isVisible()) updateWindowHeight();
 #endif
         syncing_ = false;
 
@@ -941,7 +973,7 @@ private:
             const QString tip = status_.connected
                 ? QString("Clackety v%1 · %2 (%3%)")
                       .arg(QCoreApplication::applicationVersion(), activePack_.name)
-                      .arg(status_.volume)
+                      .arg(status_.constantVolume ? status_.effectiveVolume : status_.volume)
                 : QString("Clackety v%1 (daemon stopped)").arg(QCoreApplication::applicationVersion());
             if (tip != lastTrayTooltip_) {
                 lastTrayTooltip_ = tip;
@@ -1084,9 +1116,11 @@ private:
         secureSwitch_->setDark(theme_.dark);
         shortcutSwitch_->setDark(theme_.dark);
         loginSwitch_->setDark(theme_.dark);
+#else
+        constVolSwitch_->setDark(theme_.dark);
 #endif
         applyAccentAndPackVisuals();
-        syncVolumeControls(status_.volume, status_.enabled);
+        syncVolumeControls(status_.constantVolume ? status_.effectiveVolume : status_.volume, status_.enabled);
         applyingTheme_ = false;
     }
 
@@ -1109,6 +1143,8 @@ private:
         secureSwitch_->setAccent(ac);
         shortcutSwitch_->setAccent(ac);
         loginSwitch_->setAccent(ac);
+#else
+        constVolSwitch_->setAccent(ac);
 #endif
         for (auto *sl : { volSliderSw_, volSliderTn_, pitchSlider_, varSlider_, stereoSlider_, upVolSlider_ }) {
             sl->setStyleColors(ac, theme_.sliderTrack, theme_.dark);
@@ -1321,6 +1357,9 @@ private:
     ToggleSwitchWidget *secureSwitch_ = nullptr;
     ToggleSwitchWidget *shortcutSwitch_ = nullptr;
     ToggleSwitchWidget *loginSwitch_ = nullptr;
+#else
+    ToggleSwitchWidget *constVolSwitch_ = nullptr;
+    QLabel *volHintTn_ = nullptr;
 #endif
     QLabel *loginSubLabel_ = nullptr;
     QLabel *permFootLabel_ = nullptr;
