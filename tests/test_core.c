@@ -336,19 +336,19 @@ static void test_engine_lifecycle(const char *sounds_dir) {
 
     assert(clackety_engine_remove_custom_pack(e, "ibm-model-m") == false);
 
-    /* Constant / absolute volume math */
+    /* Constant / absolute volume math (cubic slider scale matching PipeWire/KDE) */
     {
-        float t_lin = clackety_volume_to_linear(0.50);
-        assert(fabsf(t_lin - powf(0.50f, 1.55f)) < 1e-5f);
-        assert(clackety_constant_volume_gain(t_lin, 0.421875f, true) == 0.0f);   /* muted */
-        assert(clackety_constant_volume_gain(t_lin, 0.0f, false) == 0.0f);       /* S = 0 */
-        assert(clackety_constant_volume_gain(0.0f, 0.50f, false) == 0.0f);       /* T = 0 */
-        assert(clackety_constant_volume_gain(t_lin, 0.20f, false) == 1.0f);      /* S < T */
-        assert(clackety_constant_volume_gain(t_lin, t_lin, false) == 1.0f);      /* S == T */
-        float g = clackety_constant_volume_gain(t_lin, 0.421875f, false);        /* S > T (wpctl 0.75) */
-        assert(fabsf(g * 0.421875f - t_lin) < 1e-5f);
-        float g_full = clackety_constant_volume_gain(t_lin, 1.0f, false);
-        assert(fabsf(g_full * 1.0f - t_lin) < 1e-5f);
+        float t_lin = clackety_cubic_to_linear(0.40);
+        assert(fabsf(t_lin - 0.064f) < 1e-5f);
+        assert(clackety_constant_volume_gain(t_lin, 0.343f, true) == 0.0f);   /* muted */
+        assert(clackety_constant_volume_gain(t_lin, 0.0f, false) == 0.0f);    /* S = 0 */
+        assert(clackety_constant_volume_gain(0.0f, 0.50f, false) == 0.0f);    /* T = 0 */
+        assert(clackety_constant_volume_gain(t_lin, 0.027f, false) == 1.0f);  /* 30% < 40% */
+        assert(clackety_constant_volume_gain(t_lin, 0.064f, false) == 1.0f);  /* 40% == 40% */
+        float g70 = clackety_constant_volume_gain(t_lin, 0.343f, false);      /* 70% > 40% */
+        assert(fabsf(g70 * 0.343f - t_lin) < 1e-5f);
+        float g100 = clackety_constant_volume_gain(t_lin, 1.0f, false);       /* 100% > 40% */
+        assert(fabsf(g100 * 1.0f - t_lin) < 1e-5f);
     }
 
     /* Constant volume & per-sink targets on engine */
@@ -356,44 +356,51 @@ static void test_engine_lifecycle(const char *sounds_dir) {
         const char *spk = "audio_effect.j413-convolver";
         const char *hp  = "alsa_output.platform-sound.HiFi__Headphones__sink";
 
-        clackety_engine_set_volume(e, 0.45);
+        clackety_engine_set_volume(e, 0.40);
         clackety_engine_set_constant_volume(e, true);
         clackety_engine_get_status(e, &st);
         assert(st.settings.constant_volume == true);
         assert(st.sink_known == false);
-        assert(fabsf(st.effective_gain - clackety_volume_to_linear(0.45)) < 1e-5f);
+        /* Unknown sink falls back to normal pow(v, 1.55) curve */
+        assert(fabsf(st.effective_gain - clackety_volume_to_linear(0.40)) < 1e-5f);
 
-        /* Set speaker state (S = 0.75^3 = 0.421875); volume adjustment writes speaker target only */
-        clackety_engine_set_sink_state(e, spk, 0.421875f, false);
+        /* Speaker at 70% (S = 0.70^3 = 0.343); adjusting Clackety updates speaker target only */
+        clackety_engine_set_sink_state(e, spk, 0.343f, false);
         clackety_engine_set_volume(e, 0.50);
         clackety_engine_get_status(e, &st);
-        assert(fabs(st.settings.volume - 0.45) < 1e-4); /* global fallback preserved */
+        assert(fabs(st.settings.volume - 0.40) < 1e-4); /* global fallback preserved */
         assert(fabs(st.effective_target_volume - 0.50) < 1e-4);
-        assert(fabsf(st.effective_gain * 0.421875f - clackety_volume_to_linear(0.50)) < 1e-5f);
+        assert(fabsf(st.effective_gain * 0.343f - clackety_cubic_to_linear(0.50)) < 1e-5f);
+
+        /* Speaker lowered to 40% (S = 0.064 == T_lin for 40%) -> gain 1.0 flat */
+        clackety_engine_set_sink_state(e, spk, 0.064f, false);
+        assert(clackety_engine_set_sink_target(e, spk, 0.40) == true);
+        clackety_engine_get_status(e, &st);
+        assert(fabsf(st.effective_gain - 1.0f) < 1e-5f);
 
         /* Muted sink -> gain 0.0 */
-        clackety_engine_set_sink_state(e, spk, 0.421875f, true);
+        clackety_engine_set_sink_state(e, spk, 0.343f, true);
         clackety_engine_get_status(e, &st);
         assert(st.effective_gain == 0.0f);
 
-        /* Switch to headphones (S = 0.40^3 = 0.064 < T_lin) -> capped at 1.0, falls back to 0.45 */
-        clackety_engine_set_sink_state(e, hp, 0.064f, false);
+        /* Switch to headphones (S = 0.30^3 = 0.027 < 0.40^3 = 0.064) -> capped at 1.0, falls back to 0.40 */
+        clackety_engine_set_sink_state(e, hp, 0.027f, false);
         clackety_engine_get_status(e, &st);
-        assert(fabs(st.effective_target_volume - 0.45) < 1e-4);
+        assert(fabs(st.effective_target_volume - 0.40) < 1e-4);
         assert(st.effective_gain == 1.0f);
 
         /* Explicit per-sink target for headphones doesn't affect speakers */
         assert(clackety_engine_set_sink_target(e, hp, 0.15) == true);
         clackety_engine_get_status(e, &st);
         assert(fabs(st.effective_target_volume - 0.15) < 1e-4);
-        assert(fabsf(st.effective_gain * 0.064f - clackety_volume_to_linear(0.15)) < 1e-5f);
+        assert(fabsf(st.effective_gain * 0.027f - clackety_cubic_to_linear(0.15)) < 1e-5f);
 
-        /* Clearing speaker override restores fallback */
+        /* Clearing speaker override restores fallback (0.40) */
         assert(clackety_engine_clear_sink_target(e, spk) == true);
         clackety_engine_set_sink_state(e, spk, 0.80f, false);
         clackety_engine_get_status(e, &st);
-        assert(fabs(st.effective_target_volume - 0.45) < 1e-4);
-        assert(fabsf(st.effective_gain * 0.80f - clackety_volume_to_linear(0.45)) < 1e-5f);
+        assert(fabs(st.effective_target_volume - 0.40) < 1e-4);
+        assert(fabsf(st.effective_gain * 0.80f - clackety_cubic_to_linear(0.40)) < 1e-5f);
 
         /* Reload verifies constantVolume & sinkTargets persist */
         clackety_engine_destroy(e);

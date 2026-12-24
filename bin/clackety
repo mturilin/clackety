@@ -60,8 +60,14 @@ print("  Volume:    {volume}%  Pitch: {pitch:+d}%  Variation: {variation}%  Ster
 print("  Backend:   {backend}  Keyboards: {keyboards}".format(**d))
 if d.get("constantVolume"):
     sink = d.get("activeSink") or "unknown"
-    sv = "{0}% lin".format(d["sinkVolume"]) if d.get("sinkVolume", -1) >= 0 else "unknown"
-    if d.get("sinkMuted"): sv = "muted"
+    slin = d.get("sinkVolume", -1)
+    if d.get("sinkMuted"):
+        sv = "muted"
+    elif slin >= 0:
+        scub = int(round((slin / 100.0) ** (1.0 / 3.0) * 100.0))
+        sv = "{0}% / {1}% lin".format(scub, slin)
+    else:
+        sv = "unknown"
     print("  Const Vol: on  Sink: {0} ({1})  Target: {2}%  Gain: {3}%".format(sink, sv, d.get("effectiveVolume", d["volume"]), d.get("effectiveGain", 0)))
     if d.get("sinkTargets"):
         pairs = ", ".join("{0}={1}%".format(k, v) for k, v in d["sinkTargets"].items())

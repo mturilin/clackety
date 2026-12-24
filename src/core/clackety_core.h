@@ -10,7 +10,7 @@ extern "C" {
 #endif
 
 #ifndef CLACKETY_VERSION
-#define CLACKETY_VERSION "2.1.0"
+#define CLACKETY_VERSION "2.1.1"
 #endif
 
 #define CLACKETY_MAX_KEYCODES     256
@@ -175,6 +175,7 @@ bool clackety_pack_slice(const clackety_pack_t *pack, uint16_t evdev_code, clack
 void clackety_settings_default(clackety_settings_t *s);
 void clackety_settings_clamp(clackety_settings_t *s);
 float clackety_volume_to_linear(double volume_0_1);
+float clackety_cubic_to_linear(double slider_0_1);
 float clackety_settings_linear_gain(const clackety_settings_t *s);
 float clackety_constant_volume_gain(float target_linear, float sink_linear, bool sink_muted);
 

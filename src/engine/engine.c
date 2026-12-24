@@ -120,10 +120,11 @@ static double resolve_target_volume_locked(const clackety_engine_t *e) {
 }
 
 static float compute_effective_gain_locked(const clackety_engine_t *e) {
-    float target_lin = clackety_volume_to_linear(resolve_target_volume_locked(e));
+    double target_vol = resolve_target_volume_locked(e);
     if (!e->settings.constant_volume || !e->sink_known) {
-        return target_lin;
+        return clackety_volume_to_linear(target_vol);
     }
+    float target_lin = clackety_cubic_to_linear(target_vol);
     return clackety_constant_volume_gain(target_lin, e->sink_linear, e->sink_muted);
 }
 

@@ -87,6 +87,12 @@ float clackety_volume_to_linear(double volume_0_1) {
     return (float)pow(v, 1.55);
 }
 
+float clackety_cubic_to_linear(double slider_0_1) {
+    double v = clamp_d(slider_0_1, 0.0, 1.0);
+    if (v <= 0.0001) return 0.0f;
+    return (float)(v * v * v);
+}
+
 float clackety_settings_linear_gain(const clackety_settings_t *s) {
     return clackety_volume_to_linear(s->volume);
 }
