@@ -28,13 +28,17 @@ typedef struct {
     clackety_evdev_filter_t filter;
 } kbd_dev_t;
 
+static uint64_t evdev_mono_ns(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+}
+
 static uint64_t evdev_now_ns(const struct input_event *ev, bool use_ev_time) {
     if (use_ev_time) {
         return (uint64_t)ev->time.tv_sec * 1000000000ULL + (uint64_t)ev->time.tv_usec * 1000ULL;
     }
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
+    return evdev_mono_ns();
 }
 
 struct clackety_input {
@@ -99,7 +103,9 @@ static void remove_dev(clackety_input_t *in, int idx) {
 
 static void *evdev_thread_main(void *arg) {
     clackety_input_t *in = (clackety_input_t *)arg;
+    const uint64_t rescan_interval_ns = 60ULL * 1000000000ULL;
     scan_keyboards(in);
+    uint64_t last_scan_ns = evdev_mono_ns();
     while (atomic_load(&in->running)) {
         struct pollfd pfds[MAX_KBD_FDS + 2];
         int nfds = 0;
@@ -114,13 +120,21 @@ static void *evdev_thread_main(void *arg) {
 
         int rc = poll(pfds, (nfds_t)nfds, 2000);
         if (rc < 0) { if (errno == EINTR) continue; break; }
-        if (rc == 0) { if (in->dev_count == 0) scan_keyboards(in); continue; }
+        if (rc == 0) {
+            uint64_t now = evdev_mono_ns();
+            if (in->dev_count == 0 || (now - last_scan_ns) >= rescan_interval_ns) {
+                scan_keyboards(in);
+                last_scan_ns = now;
+            }
+            continue;
+        }
         if (pfds[0].revents & POLLIN) break;
         if (inot_slot >= 0 && (pfds[inot_slot].revents & POLLIN)) {
             char ibuf[1024];
             while (read(in->inotify_fd, ibuf, sizeof(ibuf)) > 0) {}
             usleep(120000);
             scan_keyboards(in);
+            last_scan_ns = evdev_mono_ns();
         }
         for (int i = in->dev_count - 1; i >= 0; i--) {
             short rev = pfds[base + i].revents;
@@ -142,6 +156,10 @@ static void *evdev_thread_main(void *arg) {
                     else if (evs[k].value == 0) in->cb(evs[k].code, CLACKETY_PHASE_UP, false, 0.0, in->userdata);
                 }
             }
+        }
+        if ((evdev_mono_ns() - last_scan_ns) >= rescan_interval_ns) {
+            scan_keyboards(in);
+            last_scan_ns = evdev_mono_ns();
         }
     }
     for (int i = 0; i < in->dev_count; i++) close(in->devs[i].fd);
